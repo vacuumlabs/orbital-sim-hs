@@ -1,0 +1,17 @@
+# Gravitational constant (SI units: m^3 kg^-1 s^-2)
+gravity: 6.674e-11
+# Fixed physics timestep, in seconds (1 hour per step)
+timestep: 3600
+bodies:
+  - name: Sun
+    mass: 1.989e30
+    position: [0.0, 0.0]
+    velocity: [0.0, 0.0]
+  - name: Earth
+    mass: 5.972e24
+    position: [1.496e11, 0.0]    # 1 AU from the Sun
+    velocity: [0.0, 29780.0]     # mean orbital speed, m/s
+  - name: Mars
+    mass: 6.417e23
+    position: [2.279e11, 0.0]
+    velocity: [0.0, 24070.0]

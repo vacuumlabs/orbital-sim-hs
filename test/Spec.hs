@@ -1,10 +1,15 @@
+{-# LANGUAGE OverloadedStrings #-}
+
 module Main where
 
 import Test.Hspec
 import Test.QuickCheck
+import Data.Yaml (decodeThrow)
+import qualified Data.ByteString.Char8 as BS
 import Orbital.Vec2
 import Orbital.Body
 import Orbital.Physics
+import Orbital.Scenario
 
 main :: IO ()
 main = hspec $ do
@@ -42,6 +47,28 @@ main = hspec $ do
   describe "Physics.step (Velocity Verlet)" $ do
     it "conserves total momentum across a step" $
       property prop_momentumConserved
+
+  describe "Scenario decoding" $ do
+    it "decodes a small YAML scenario" $ do
+      let yaml = BS.unlines
+            [ "gravity: 6.674e-11"
+            , "timestep: 3600"
+            , "bodies:"
+            , "  - name: Sun"
+            , "    mass: 1.989e30"
+            , "    position: [0.0, 0.0]"
+            , "    velocity: [0.0, 0.0]"
+            , "  - name: Earth"
+            , "    mass: 5.972e24"
+            , "    position: [1.496e11, 0.0]"
+            , "    velocity: [0.0, 29780.0]"
+            ]
+      sc <- decodeThrow yaml :: IO Scenario
+      scenarioG sc `shouldBe` 6.674e-11
+      scenarioDt sc `shouldBe` 3600
+      length (scenarioBodies sc) `shouldBe` 2
+      bodyName (head (scenarioBodies sc)) `shouldBe` "Sun"
+      bodyPos (scenarioBodies sc !! 1) `shouldBe` Vec2 1.496e11 0.0
 
 -- Top-level helpers for the property test ------------------------------------
 
