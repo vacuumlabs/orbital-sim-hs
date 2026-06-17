@@ -1,0 +1,45 @@
+cabal-version:      2.4
+name:               orbital-sim
+version:            0.1.0.0
+synopsis:           A small N-body orbital mechanics simulator (learning project)
+build-type:         Simple
+
+common warnings
+    ghc-options: -Wall
+
+library
+    import:           warnings
+    hs-source-dirs:   src
+    exposed-modules:  Orbital.Vec2
+                      Orbital.Body
+                      Orbital.Physics
+                      Orbital.Scenario
+                      Orbital.Render
+    build-depends:    base >=4.14 && <5
+                    , yaml
+                    , aeson
+                    , vector
+                    , gloss
+    default-language: Haskell2010
+
+executable orbital-sim
+    import:           warnings
+    hs-source-dirs:   app
+    main-is:          Main.hs
+    build-depends:    base
+                    , orbital-sim
+                    , gloss
+    default-language: Haskell2010
+
+test-suite orbital-sim-test
+    import:           warnings
+    type:             exitcode-stdio-1.0
+    hs-source-dirs:   test
+    main-is:          Spec.hs
+    build-depends:    base
+                    , orbital-sim
+                    , hspec
+                    , QuickCheck
+                    , yaml
+                    , bytestring
+    default-language: Haskell2010
