@@ -1,8 +1,10 @@
 module Main where
 
 import Test.Hspec
+import Test.QuickCheck
 import Orbital.Vec2
 import Orbital.Body
+import Orbital.Physics
 
 main :: IO ()
 main = hspec $ do
@@ -27,3 +29,44 @@ main = hspec $ do
       totalMomentum (World [a, b]) `shouldBe` Vec2 2 6
     it "has zero momentum for an empty world" $
       totalMomentum (World []) `shouldBe` zero
+
+  describe "Physics.accelerations" $ do
+    it "pulls two equal masses toward each other along the x-axis" $ do
+      let a = Body "A" 1 (Vec2 (-1) 0) zero
+          b = Body "B" 1 (Vec2   1  0) zero
+          [accA, accB] = accelerations 1 [a, b]
+      -- A sits left of B, so A accelerates in +x and B in -x.
+      vx accA > 0 `shouldBe` True
+      vx accB < 0 `shouldBe` True
+
+  describe "Physics.step (Velocity Verlet)" $ do
+    it "conserves total momentum across a step" $
+      property prop_momentumConserved
+
+-- Top-level helpers for the property test ------------------------------------
+
+prop_momentumConserved :: World -> Property
+prop_momentumConserved w =
+  let g  = 6.674e-11
+      dt = 100
+      p0 = totalMomentum w
+      p1 = totalMomentum (step g dt w)
+  in counterexample (show (p0, p1)) (p0 ~== p1)
+
+-- Approximate vector equality for floating-point comparisons.
+(~==) :: Vec2 -> Vec2 -> Bool
+a ~== b = magnitude (a .-. b) <= 1e-6 * (1 + magnitude a + magnitude b)
+
+instance Arbitrary Vec2 where
+  arbitrary = Vec2 <$> coord <*> coord
+    where coord = choose (-1.0e3, 1.0e3)
+
+instance Arbitrary Body where
+  arbitrary = Body
+    <$> pure "b"
+    <*> choose (1.0e3, 1.0e6)   -- positive mass
+    <*> arbitrary
+    <*> arbitrary
+
+instance Arbitrary World where
+  arbitrary = World <$> resize 5 (listOf arbitrary)
