@@ -10,6 +10,7 @@ import Orbital.Vec2
 import Orbital.Body
 import Orbital.Physics
 import Orbital.Scenario
+import Orbital.Render (toScreen)
 
 main :: IO ()
 main = hspec $ do
@@ -69,6 +70,13 @@ main = hspec $ do
       length (scenarioBodies sc) `shouldBe` 2
       bodyName (head (scenarioBodies sc)) `shouldBe` "Sun"
       bodyPos (scenarioBodies sc !! 1) `shouldBe` Vec2 1.496e11 0.0
+
+  describe "Render.toScreen" $ do
+    it "scales simulation metres down to screen pixels" $
+      -- With 1e9 metres per pixel, 1.496e11 m -> 149.6 px.
+      toScreen 1.0e9 (Vec2 1.496e11 0) `shouldBe` (149.6, 0.0)
+    it "maps the origin to the screen centre" $
+      toScreen 1.0e9 zero `shouldBe` (0.0, 0.0)
 
 -- Top-level helpers for the property test ------------------------------------
 
