@@ -2,6 +2,7 @@ module Main where
 
 import Test.Hspec
 import Orbital.Vec2
+import Orbital.Body
 
 main :: IO ()
 main = hspec $ do
@@ -18,3 +19,11 @@ main = hspec $ do
       magnitude (Vec2 3 4) `shouldBe` (5 :: Double)
     it "has a zero vector" $
       zero `shouldBe` Vec2 0 0
+
+  describe "Body" $ do
+    it "sums momentum (m*v) across all bodies" $ do
+      let a = Body "A" 2 zero (Vec2 1 0)
+          b = Body "B" 3 zero (Vec2 0 2)
+      totalMomentum (World [a, b]) `shouldBe` Vec2 2 6
+    it "has zero momentum for an empty world" $
+      totalMomentum (World []) `shouldBe` zero
