@@ -6,25 +6,36 @@
 --   is parsed into the same 'Data.Aeson.Value' representation as JSON, then
 --   decoded by the 'FromJSON' instances below. So although these are named
 --   @FromJSON@, they drive YAML decoding.
+--
+--   A 'BodySpec' bundles the physics 'Body' with its display 'Style'. The
+--   two concerns share one YAML object but are kept separate in the types.
 module Orbital.Scenario
   ( Scenario(..)
+  , BodySpec(..)
   , loadScenario
-  , toWorld
   ) where
 
-import Data.Aeson (FromJSON(..), withObject, withArray, (.:))
+import Data.Aeson (FromJSON(..), withObject, withArray, (.:), (.:?), (.!=))
 import Data.Yaml (decodeFileEither, ParseException)
 import qualified Data.Vector as V
 
 import Orbital.Vec2
 import Orbital.Body
+import Orbital.Style
 
--- | A parsed scenario: the gravitational constant to use, the fixed
---   physics timestep (seconds), and the initial bodies.
+-- | A body together with how it should be drawn.
+data BodySpec = BodySpec
+  { specBody  :: Body
+  , specStyle :: Style
+  } deriving (Eq, Show)
+
+-- | A parsed scenario.
 data Scenario = Scenario
-  { scenarioG      :: Double
-  , scenarioDt     :: Double
-  , scenarioBodies :: [Body]
+  { scenarioG         :: Double   -- gravitational constant
+  , scenarioDt        :: Double   -- fixed physics timestep (s)
+  , scenarioViewScale :: Double   -- metres per pixel (default 1.0e9)
+  , scenarioSoftening :: Double   -- softening length ε (default 0.0)
+  , scenarioSpecs     :: [BodySpec]
   } deriving (Eq, Show)
 
 -- | Decode a 2-element YAML array @[x, y]@ into a 'Vec2'.
@@ -34,26 +45,32 @@ instance FromJSON Vec2 where
       [x, y] -> Vec2 <$> parseJSON x <*> parseJSON y
       _      -> fail "expected a 2-element array [x, y]"
 
--- | Decode a body object. This is the canonical applicative-style
---   instance: each field is pulled with (.:) and combined with <$>/<*>.
-instance FromJSON Body where
-  parseJSON = withObject "Body" $ \o -> Body
-    <$> o .: "name"
-    <*> o .: "mass"
-    <*> o .: "position"
-    <*> o .: "velocity"
+-- | Decode a body object into its physics fields and its display fields.
+--   @colour@ is optional (defaults to white); an unrecognised colour name
+--   is a decode error. @radius@ is optional (defaults to 'defaultRadius').
+instance FromJSON BodySpec where
+  parseJSON = withObject "Body" $ \o -> do
+    body   <- Body <$> o .:  "name"
+                   <*> o .:  "mass"
+                   <*> o .:  "position"
+                   <*> o .:  "velocity"
+    cName  <- o .:? "colour"
+    colour <- case cName of
+                Nothing -> pure defaultColour
+                Just s  -> maybe (fail ("unknown colour: " ++ s))
+                                 pure (colourByName s)
+    radius <- o .:? "radius" .!= defaultRadius
+    pure (BodySpec body (Style colour radius))
 
 instance FromJSON Scenario where
   parseJSON = withObject "Scenario" $ \o -> Scenario
-    <$> o .: "gravity"
-    <*> o .: "timestep"
-    <*> o .: "bodies"
+    <$> o .:  "gravity"
+    <*> o .:  "timestep"
+    <*> o .:? "metresPerPixel" .!= 1.0e9
+    <*> o .:? "softening"      .!= 0.0
+    <*> o .:  "bodies"
 
 -- | Load and decode a scenario file. Errors are returned as values in
 --   'Left' rather than thrown, so the caller decides how to react.
 loadScenario :: FilePath -> IO (Either ParseException Scenario)
 loadScenario = decodeFileEither
-
--- | Project the initial bodies into a simulation 'World'.
-toWorld :: Scenario -> World
-toWorld = World . scenarioBodies

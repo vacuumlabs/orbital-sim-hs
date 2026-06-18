@@ -52,26 +52,64 @@ main = hspec $ do
       property prop_momentumConserved
 
   describe "Scenario decoding" $ do
-    it "decodes a small YAML scenario" $ do
+    it "decodes bodies with colour and radius" $ do
       let yaml = BS.unlines
             [ "gravity: 6.674e-11"
             , "timestep: 3600"
+            , "metresPerPixel: 2.0e9"
+            , "softening: 5.0"
             , "bodies:"
             , "  - name: Sun"
             , "    mass: 1.989e30"
             , "    position: [0.0, 0.0]"
             , "    velocity: [0.0, 0.0]"
+            , "    colour: star-g"
+            , "    radius: 12"
             , "  - name: Earth"
             , "    mass: 5.972e24"
             , "    position: [1.496e11, 0.0]"
             , "    velocity: [0.0, 29780.0]"
+            , "    colour: blue"
             ]
       sc <- decodeThrow yaml :: IO Scenario
       scenarioG sc `shouldBe` 6.674e-11
       scenarioDt sc `shouldBe` 3600
-      length (scenarioBodies sc) `shouldBe` 2
-      bodyName (head (scenarioBodies sc)) `shouldBe` "Sun"
-      bodyPos (scenarioBodies sc !! 1) `shouldBe` Vec2 1.496e11 0.0
+      scenarioViewScale sc `shouldBe` 2.0e9
+      scenarioSoftening sc `shouldBe` 5.0
+      length (scenarioSpecs sc) `shouldBe` 2
+      bodyName (specBody (head (scenarioSpecs sc))) `shouldBe` "Sun"
+      styleRadius (specStyle (head (scenarioSpecs sc))) `shouldBe` 12
+      -- Earth omitted radius -> default 4
+      styleRadius (specStyle (scenarioSpecs sc !! 1)) `shouldBe` 4
+
+    it "applies defaults for omitted optional fields" $ do
+      let yaml = BS.unlines
+            [ "gravity: 1.0"
+            , "timestep: 1.0"
+            , "bodies:"
+            , "  - name: A"
+            , "    mass: 1.0"
+            , "    position: [0.0, 0.0]"
+            , "    velocity: [0.0, 0.0]"
+            ]
+      sc <- decodeThrow yaml :: IO Scenario
+      scenarioViewScale sc `shouldBe` 1.0e9
+      scenarioSoftening sc `shouldBe` 0.0
+      styleColour (specStyle (head (scenarioSpecs sc))) `shouldBe` defaultColour
+      styleRadius (specStyle (head (scenarioSpecs sc))) `shouldBe` 4
+
+    it "fails to decode an unknown colour name" $ do
+      let yaml = BS.unlines
+            [ "gravity: 1.0"
+            , "timestep: 1.0"
+            , "bodies:"
+            , "  - name: A"
+            , "    mass: 1.0"
+            , "    position: [0.0, 0.0]"
+            , "    velocity: [0.0, 0.0]"
+            , "    colour: octarine"
+            ]
+      (decodeThrow yaml :: IO Scenario) `shouldThrow` anyException
 
   describe "Trail" $ do
     it "starts empty" $
