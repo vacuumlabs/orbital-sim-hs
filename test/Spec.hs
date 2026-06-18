@@ -12,6 +12,7 @@ import Orbital.Physics
 import Orbital.Scenario
 import Orbital.Render (toScreen)
 import Orbital.Style
+import Orbital.Trail
 
 main :: IO ()
 main = hspec $ do
@@ -72,6 +73,19 @@ main = hspec $ do
       bodyName (head (scenarioBodies sc)) `shouldBe` "Sun"
       bodyPos (scenarioBodies sc !! 1) `shouldBe` Vec2 1.496e11 0.0
 
+  describe "Trail" $ do
+    it "starts empty" $
+      trailPoints (emptyTrail 3) `shouldBe` []
+    it "prepends new points newest-first" $
+      trailPoints (push (Vec2 2 0) (push (Vec2 1 0) (emptyTrail 5)))
+        `shouldBe` [Vec2 2 0, Vec2 1 0]
+    it "never exceeds its cap (drops the oldest)" $ do
+      let t = foldl (flip push) (emptyTrail 2)
+                    [Vec2 1 0, Vec2 2 0, Vec2 3 0]
+      trailPoints t `shouldBe` [Vec2 3 0, Vec2 2 0]
+    it "is bounded by its cap for any sequence of pushes" $
+      property prop_trailBounded
+
   describe "Style.colourByName" $ do
     it "resolves a stellar (MK class) colour name" $
       colourByName "star-g" `shouldSatisfy` (/= Nothing)
@@ -92,6 +106,12 @@ main = hspec $ do
       toScreen 1.0e9 zero `shouldBe` (0.0, 0.0)
 
 -- Top-level helpers for the property test ------------------------------------
+
+prop_trailBounded :: Int -> [(Double, Double)] -> Bool
+prop_trailBounded n pairs =
+  let cap = 1 + (abs n `mod` 50)            -- a positive cap, 1..50
+      t   = foldl (\tr (x, y) -> push (Vec2 x y) tr) (emptyTrail cap) pairs
+  in length (trailPoints t) <= cap
 
 prop_momentumConserved :: World -> Property
 prop_momentumConserved w =
