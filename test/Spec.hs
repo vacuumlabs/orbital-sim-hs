@@ -10,7 +10,7 @@ import Orbital.Vec2
 import Orbital.Body
 import Orbital.Physics
 import Orbital.Scenario
-import Orbital.Render (toScreen)
+import Orbital.Render (toScreen, formatSpeed)
 import Orbital.Style
 import Orbital.Trail
 import Orbital.Sim
@@ -177,6 +177,12 @@ main = hspec $ do
       toScreen 1.0e9 (Vec2 1.496e11 0) `shouldBe` (149.6, 0.0)
     it "maps the origin to the screen centre" $
       toScreen 1.0e9 zero `shouldBe` (0.0, 0.0)
+
+  describe "Render.formatSpeed" $ do
+    it "formats m/s as km/s with one decimal" $
+      formatSpeed 29780 `shouldBe` "29.8 km/s"
+    it "formats zero" $
+      formatSpeed 0 `shouldBe` "0.0 km/s"
 
 -- Top-level helpers for the property test ------------------------------------
 
