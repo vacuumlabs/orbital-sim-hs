@@ -3,17 +3,10 @@
 module Orbital.Physics
   ( accelerations
   , step
-  , softening
   ) where
 
 import Orbital.Vec2
 import Orbital.Body
-
--- | Softening length ε (metres). Added to r² so that two bodies passing
---   very close don't produce a near-infinite force (which would make the
---   simulation explode). A standard trick in N-body codes.
-softening :: Double
-softening = 1.0e7
 
 -- | Acceleration on every body, in the same order as the input list.
 --
@@ -26,10 +19,16 @@ softening = 1.0e7
 --   bundles the 1/r² magnitude with the 1/r that normalises the direction
 --   vector (x_j - x_i).
 --
+--   The softening length @eps@ is added to r² (the @ε²@ above). With eps = 0
+--   this is exact Newtonian gravity; a positive eps caps the force at very
+--   short range so a rare close encounter cannot blow the simulation up.
+--   It is a parameter (not a constant) because the right value depends on
+--   the scenario's length scale.
+--
 --   We index the bodies so we can skip a body's pull on itself without
 --   relying on names or value-equality (two bodies could be identical).
-accelerations :: Double -> [Body] -> [Vec2]
-accelerations g bs = map accelOf indexed
+accelerations :: Double -> Double -> [Body] -> [Vec2]
+accelerations eps g bs = map accelOf indexed
   where
     indexed = zip [0 :: Int ..] bs
 
@@ -38,13 +37,13 @@ accelerations g bs = map accelOf indexed
       where
         addPull other acc =
           let d   = bodyPos other .-. bodyPos target  -- points target -> other
-              r2  = (d `dot` d) + softening * softening
+              r2  = (d `dot` d) + eps * eps
               -- G·m / r³  (the extra 1/r normalises d below)
               k   = g * bodyMass other / (r2 * sqrt r2)
           in acc .+. (d .* k)
 
 -- | One step of Velocity Verlet over time @dt@ with gravitational constant
---   @g@. Given accelerations a(t):
+--   @g@ and softening length @eps@. Given accelerations a(t):
 --
 --     1. x(t+dt) = x(t) + v(t)·dt + ½·a(t)·dt²
 --     2. recompute a(t+dt) from the NEW positions
@@ -58,10 +57,10 @@ accelerations g bs = map accelOf indexed
 --   position first (step 1), then recompute accelerations (step 2), then
 --   advance every velocity (step 3). It cannot be done one body at a time —
 --   immutable data makes this ordering explicit and hard to get wrong.
-step :: Double -> Double -> World -> World
-step g dt (World bs) = World advanced
+step :: Double -> Double -> Double -> World -> World
+step eps g dt (World bs) = World advanced
   where
-    aOld = accelerations g bs
+    aOld = accelerations eps g bs
 
     -- Step 1: advance positions using the old accelerations.
     moved = zipWith advancePos bs aOld
@@ -71,7 +70,7 @@ step g dt (World bs) = World advanced
                     .+. (a .* (0.5 * dt * dt)) }
 
     -- Step 2: accelerations at the new positions.
-    aNew = accelerations g moved
+    aNew = accelerations eps g moved
 
     -- Step 3: advance velocities using the average of old and new accels.
     advanced = zipWith3 advanceVel moved aOld aNew

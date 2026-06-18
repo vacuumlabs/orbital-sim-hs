@@ -42,7 +42,7 @@ main = hspec $ do
     it "pulls two equal masses toward each other along the x-axis" $ do
       let a = Body "A" 1 (Vec2 (-1) 0) zero
           b = Body "B" 1 (Vec2   1  0) zero
-          [accA, accB] = accelerations 1 [a, b]
+          [accA, accB] = accelerations 0 1 [a, b]   -- (softening, G, bodies)
       -- A sits left of B, so A accelerates in +x and B in -x.
       vx accA > 0 `shouldBe` True
       vx accB < 0 `shouldBe` True
@@ -118,7 +118,7 @@ prop_momentumConserved w =
   let g  = 6.674e-11
       dt = 100
       p0 = totalMomentum w
-      p1 = totalMomentum (step g dt w)
+      p1 = totalMomentum (step 0 g dt w)             -- (softening, G, dt, world)
   in counterexample (show (p0, p1)) (p0 ~== p1)
 
 -- Approximate vector equality for floating-point comparisons.
