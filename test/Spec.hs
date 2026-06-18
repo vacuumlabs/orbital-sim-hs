@@ -184,6 +184,20 @@ main = hspec $ do
     it "formats zero" $
       formatSpeed 0 `shouldBe` "0.0 km/s"
 
+  describe "Example scenarios load" $ do
+    let scenarios =
+          [ "scenarios/solar-system.yaml"
+          , "scenarios/pluto-charon.yaml"
+          , "scenarios/jupiter-moons.yaml"
+          , "scenarios/figure-eight.yaml" ]
+    mapM_ (\path ->
+      it ("decodes " ++ path) $ do
+        result <- loadScenario path
+        case result of
+          Left err -> expectationFailure (show err)
+          Right sc -> length (scenarioSpecs sc) `shouldSatisfy` (> 0))
+      scenarios
+
 -- Top-level helpers for the property test ------------------------------------
 
 prop_trailBounded :: Int -> [(Double, Double)] -> Bool

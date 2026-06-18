@@ -1,0 +1,27 @@
+# The stable three-body figure-eight choreography (Chenciner & Montgomery).
+# Dimensionless units: G = 1, three equal unit masses. Softening MUST be 0 —
+# the bodies and distances are order 1, so any appreciable softening would
+# suppress gravity entirely.
+gravity: 1.0
+timestep: 0.001
+metresPerPixel: 0.004
+softening: 0.0
+bodies:
+  - name: A
+    mass: 1.0
+    position: [-0.97000436, 0.24308753]
+    velocity: [0.46620368, 0.43236573]
+    colour: cyan
+    radius: 6
+  - name: B
+    mass: 1.0
+    position: [0.97000436, -0.24308753]
+    velocity: [0.46620368, 0.43236573]
+    colour: magenta
+    radius: 6
+  - name: C
+    mass: 1.0
+    position: [0.0, 0.0]
+    velocity: [-0.93240737, -0.86473146]
+    colour: yellow
+    radius: 6

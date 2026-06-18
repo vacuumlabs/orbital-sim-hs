@@ -1,0 +1,19 @@
+# The Pluto–Charon binary. Both orbit a barycentre that lies OUTSIDE Pluto,
+# so they visibly circle a common empty point. Positions/velocities are set
+# about that barycentre (at the origin) and momenta are balanced.
+gravity: 6.674e-11
+timestep: 200
+metresPerPixel: 7.0e4
+bodies:
+  - name: Pluto
+    mass: 1.303e22
+    position: [-2.126e6, 0.0]
+    velocity: [0.0, -24.2]
+    colour: grey
+    radius: 8
+  - name: Charon
+    mass: 1.586e21
+    position: [1.747e7, 0.0]
+    velocity: [0.0, 198.9]
+    colour: white
+    radius: 5

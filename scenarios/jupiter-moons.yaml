@@ -1,0 +1,36 @@
+# Jupiter and its four Galilean moons. Jupiter is so much heavier that we
+# leave it at rest (its barycentre wobble is negligible at this scale).
+gravity: 6.674e-11
+timestep: 100
+metresPerPixel: 6.0e6
+bodies:
+  - name: Jupiter
+    mass: 1.898e27
+    position: [0.0, 0.0]
+    velocity: [0.0, 0.0]
+    colour: orange
+    radius: 14
+  - name: Io
+    mass: 8.93e22
+    position: [4.217e8, 0.0]
+    velocity: [0.0, 17330.0]
+    colour: yellow
+    radius: 4
+  - name: Europa
+    mass: 4.8e22
+    position: [6.711e8, 0.0]
+    velocity: [0.0, 13740.0]
+    colour: white
+    radius: 4
+  - name: Ganymede
+    mass: 1.4819e23
+    position: [1.0704e9, 0.0]
+    velocity: [0.0, 10880.0]
+    colour: grey
+    radius: 5
+  - name: Callisto
+    mass: 1.0759e23
+    position: [1.8827e9, 0.0]
+    velocity: [0.0, 8200.0]
+    colour: brown
+    radius: 5

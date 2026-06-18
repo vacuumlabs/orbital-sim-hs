@@ -1,17 +1,34 @@
-# Gravitational constant (SI units: m^3 kg^-1 s^-2)
+# Our inner solar system. Default view scale (1e9 m/px), no softening.
 gravity: 6.674e-11
-# Fixed physics timestep, in seconds (1 hour per step)
-timestep: 3600
+timestep: 3600          # 1 hour per step
 bodies:
   - name: Sun
     mass: 1.989e30
     position: [0.0, 0.0]
     velocity: [0.0, 0.0]
+    colour: star-g
+    radius: 14
+  - name: Mercury
+    mass: 3.285e23
+    position: [5.79e10, 0.0]
+    velocity: [0.0, 47360.0]
+    colour: grey
+    radius: 3
+  - name: Venus
+    mass: 4.867e24
+    position: [1.082e11, 0.0]
+    velocity: [0.0, 35020.0]
+    colour: yellow
+    radius: 5
   - name: Earth
     mass: 5.972e24
-    position: [1.496e11, 0.0]    # 1 AU from the Sun
-    velocity: [0.0, 29780.0]     # mean orbital speed, m/s
+    position: [1.496e11, 0.0]
+    velocity: [0.0, 29780.0]
+    colour: blue
+    radius: 5
   - name: Mars
     mass: 6.417e23
     position: [2.279e11, 0.0]
     velocity: [0.0, 24070.0]
+    colour: red
+    radius: 4
