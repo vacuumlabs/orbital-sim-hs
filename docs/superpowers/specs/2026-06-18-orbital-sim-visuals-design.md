@@ -10,8 +10,8 @@ Enhance the existing orbital simulator with richer visuals and player
 features, plus a library of example scenarios. Three goals:
 
 1. **Drawing improvements** — per-body colour and display size from YAML.
-2. **Player improvements** — orbital trails and an on-screen legend with
-   live speed.
+2. **Player improvements** — orbital trails, an on-screen legend with live
+   speed, and a spacebar pause/resume toggle.
 3. **Example configurations** — a set of ready-to-run scenarios.
 
 The guiding principle is unchanged: **physics stays pure; graphics stay
@@ -170,12 +170,14 @@ data SimState = SimState
   , simG         :: Double
   , simDt        :: Double
   , simViewScale :: Double     -- metres per pixel
+  , simPaused    :: Bool       -- when True, advanceSim is a no-op
   }
 
 trailLength :: Int             -- hardcoded = 300
 
-initSim    :: Scenario -> SimState
-advanceSim :: Int -> SimState -> SimState
+initSim     :: Scenario -> SimState        -- starts unpaused
+advanceSim  :: Int -> SimState -> SimState -- no-op when simPaused
+togglePause :: SimState -> SimState        -- flips simPaused
 ```
 
 ## Data Flow Per Frame
@@ -196,7 +198,9 @@ copies `scenarioG`/`scenarioDt`/`scenarioViewScale` into the state.
 
 `advanceSim` runs the existing pure `Physics.step` N times, then prepends
 each body's new position onto its trail. Exactly one trail point is
-recorded per frame, so 300 points ≈ 5 s of motion at 60 fps.
+recorded per frame, so 300 points ≈ 5 s of motion at 60 fps. When
+`simPaused` is `True`, `advanceSim` returns the state unchanged — physics
+and trails both freeze. `togglePause` simply flips `simPaused`.
 
 ## Rendering (`Render.hs`)
 
@@ -214,6 +218,8 @@ The scene is layered back-to-front:
    row per body: a small filled colour swatch, the body's name, and its
    current speed from `magnitude (bodyVel b)`, formatted in km/s to one
    decimal via `formatSpeed :: Double -> String`. Rows stack downward.
+   Below the body rows: a static **"space to pause"** hint, and when
+   `simPaused` is `True` an additional **"PAUSED"** line.
 
 Practical notes (commented in code):
 
@@ -227,11 +233,20 @@ Practical notes (commented in code):
 ## `Main.hs` Changes
 
 `Main` now loads the scenario, calls `initSim` to build the `SimState`, and
-hands `advanceSim stepsPerFrame` and `renderSim` to gloss's `simulate`. The
-view scale comes from the scenario (via `SimState`), so the previous
+hands the model to gloss's **`play`** (not `simulate`) so it can handle
+input. `play` takes the same step (`advanceSim stepsPerFrame`) and render
+(`renderSim`) functions plus an event handler:
+
+```haskell
+handleEvent :: Event -> SimState -> SimState
+handleEvent (EventKey (SpecialKey KeySpace) Down _ _) = togglePause
+handleEvent _                                         = id
+```
+
+The view scale comes from the scenario (via `SimState`), so the previous
 hardcoded `metresPerPixel` constant in `Main` is removed. `stepsPerFrame`
-remains a constant. The fixed-`dt` rationale and the `windowSize` constant
-are documented.
+remains a constant. The fixed-`dt` rationale, the switch to `play`, and the
+`windowSize` constant are documented.
 
 ## Example Scenarios (`scenarios/`)
 
@@ -266,9 +281,11 @@ asserted on).
   when both omitted (white, 4); **unknown colour name → decode failure**;
   `metresPerPixel` default applied when omitted.
 - **`Sim`** — `initSim` seeds one trail point per body and produces
-  trails/styles index-aligned with bodies; `advanceSim` advances positions
-  (world changes) and appends exactly one trail point per body per call;
-  trail length caps at `trailLength` after enough calls.
+  trails/styles index-aligned with bodies, starting unpaused; `advanceSim`
+  advances positions (world changes) and appends exactly one trail point per
+  body per call; trail length caps at `trailLength` after enough calls;
+  `togglePause` flips `simPaused`; `advanceSim` on a paused state returns it
+  unchanged (world and trails identical).
 - **`Render`** — `formatSpeed` formats m/s into km/s with one decimal
   (e.g. `29780 -> "29.8 km/s"`); existing `toScreen` tests retained.
 
