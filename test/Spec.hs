@@ -11,6 +11,7 @@ import Orbital.Body
 import Orbital.Physics
 import Orbital.Scenario
 import Orbital.Render (toScreen)
+import Orbital.Style
 
 main :: IO ()
 main = hspec $ do
@@ -70,6 +71,18 @@ main = hspec $ do
       length (scenarioBodies sc) `shouldBe` 2
       bodyName (head (scenarioBodies sc)) `shouldBe` "Sun"
       bodyPos (scenarioBodies sc !! 1) `shouldBe` Vec2 1.496e11 0.0
+
+  describe "Style.colourByName" $ do
+    it "resolves a stellar (MK class) colour name" $
+      colourByName "star-g" `shouldSatisfy` (/= Nothing)
+    it "resolves a generic planet colour name" $
+      colourByName "blue" `shouldSatisfy` (/= Nothing)
+    it "returns Nothing for an unknown name" $
+      colourByName "octarine" `shouldBe` Nothing
+    it "has white as the default colour" $
+      defaultColour `shouldBe` Colour 1 1 1
+    it "has a default radius of 4" $
+      defaultRadius `shouldBe` 4
 
   describe "Render.toScreen" $ do
     it "scales simulation metres down to screen pixels" $
