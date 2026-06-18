@@ -13,6 +13,7 @@ import Orbital.Scenario
 import Orbital.Render (toScreen)
 import Orbital.Style
 import Orbital.Trail
+import Orbital.Sim
 
 main :: IO ()
 main = hspec $ do
@@ -123,6 +124,40 @@ main = hspec $ do
       trailPoints t `shouldBe` [Vec2 3 0, Vec2 2 0]
     it "is bounded by its cap for any sequence of pushes" $
       property prop_trailBounded
+
+  describe "Sim" $ do
+    let spec p v = BodySpec (Body "b" 1.0e3 p v) (Style defaultColour 4)
+        scn = Scenario
+                { scenarioG         = 6.674e-11
+                , scenarioDt        = 1.0
+                , scenarioViewScale = 1.0e9
+                , scenarioSoftening = 0.0
+                , scenarioSpecs     =
+                    [ spec (Vec2 (-1.0e3) 0) (Vec2 0 1)
+                    , spec (Vec2   1.0e3  0) (Vec2 0 (-1)) ]
+                }
+    it "initSim starts unpaused with one trail point per body" $ do
+      let s = initSim scn
+      simPaused s `shouldBe` False
+      map (length . trailPoints) (simTrails s) `shouldBe` [1, 1]
+      length (simStyles s) `shouldBe` 2
+    it "advanceSim records exactly one trail point per body per call" $ do
+      let s  = initSim scn
+          s' = advanceSim 5 s
+      map (length . trailPoints) (simTrails s') `shouldBe` [2, 2]
+    it "advanceSim moves the bodies" $ do
+      let s  = initSim scn
+          s' = advanceSim 5 s
+      bodies (simWorld s') `shouldNotBe` bodies (simWorld s)
+    it "advanceSim is a no-op while paused" $ do
+      let s = togglePause (initSim scn)
+      advanceSim 5 s `shouldBe` s
+    it "caps trail length at trailLength" $ do
+      let s  = initSim scn
+          s' = iterate (advanceSim 1) s !! (trailLength + 10)
+      maximum (map (length . trailPoints) (simTrails s')) `shouldBe` trailLength
+    it "togglePause flips the paused flag" $
+      simPaused (togglePause (initSim scn)) `shouldBe` True
 
   describe "Style.colourByName" $ do
     it "resolves a stellar (MK class) colour name" $

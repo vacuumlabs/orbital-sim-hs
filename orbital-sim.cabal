@@ -17,6 +17,7 @@ library
                       Orbital.Render
                       Orbital.Style
                       Orbital.Trail
+                      Orbital.Sim
     build-depends:    base >=4.14 && <5
                     , yaml
                     , aeson
