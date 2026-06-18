@@ -25,7 +25,7 @@ comment-heavy style, and the key invariants are documented inline.
 src/Orbital/
 ├── Vec2.hs        (unchanged)
 ├── Body.hs        (unchanged — stays physics-only)
-├── Physics.hs     (unchanged)
+├── Physics.hs     (extended — softening becomes a parameter)
 ├── Style.hs       NEW — display attributes (colour, radius), gloss-free
 ├── Trail.hs       NEW — bounded position history (pure)
 ├── Sim.hs         NEW — animated model: world + trails + styles + config
@@ -44,6 +44,27 @@ Two architectural decisions:
   history. `simTrails` and `simStyles` are index-aligned with
   `bodies simWorld`. This is safe because `Physics.step` never adds,
   removes, or reorders bodies — an invariant documented in `Sim.hs`.
+
+## Physics Change: Softening Becomes a Parameter
+
+The original `Physics` module hardcoded `softening = 1.0e7` metres. A single
+absolute softening length cannot serve scenarios at wildly different scales
+(SI-scale solar systems vs. the dimensionless figure-eight where `G = 1` and
+positions are ~1 unit — there `1e7` would zero out gravity entirely). So
+softening becomes a **parameter**:
+
+```haskell
+accelerations :: Double -> Double -> [Body] -> [Vec2]   -- (softening, G, bodies)
+step          :: Double -> Double -> Double -> World -> World  -- (softening, G, dt, world)
+```
+
+It is plumbed from the scenario (`scenarioSoftening`, default **0**) through
+`SimState` (`simSoftening`) into each `step` call. With `ε = 0` the physics
+is exact Newtonian gravity, which is correct for all the (stable,
+non-colliding) scenarios here; a future chaotic scenario can opt into a
+non-zero value for numerical safety. Momentum is still conserved for any
+softening (forces remain pairwise equal-and-opposite), so the existing
+property test holds — it just passes an explicit softening argument.
 
 ## Colour Palette (`Style.hs`)
 
@@ -77,6 +98,7 @@ Three new optional fields (consistent with the `.:?` / `.!=` pattern):
 gravity: 6.674e-11
 timestep: 3600
 metresPerPixel: 1.0e9     # optional view scale; defaults to 1.0e9
+softening: 0.0            # optional softening length (m); defaults to 0
 bodies:
   - name: Sun
     mass: 1.989e30
@@ -95,6 +117,8 @@ bodies:
 - **`colour`** — named colour (see palette). Omitted → white. Unknown → error.
 - **`radius`** — display radius in pixels. Omitted → 4.
 - **`metresPerPixel`** — view scale (metres per screen pixel). Omitted → 1.0e9.
+- **`softening`** — softening length ε in metres (see Physics Change above).
+  Omitted → 0.0.
 
 ### Parsing structure
 
@@ -131,11 +155,13 @@ data Scenario = Scenario
   { scenarioG         :: Double
   , scenarioDt        :: Double
   , scenarioViewScale :: Double      -- metresPerPixel, default 1.0e9
+  , scenarioSoftening :: Double      -- softening, default 0.0
   , scenarioSpecs     :: [BodySpec]
   }
 ```
 
-with `scenarioViewScale` parsed via `o .:? "metresPerPixel" .!= 1.0e9`.
+with `scenarioViewScale` parsed via `o .:? "metresPerPixel" .!= 1.0e9` and
+`scenarioSoftening` via `o .:? "softening" .!= 0.0`.
 
 ## Style, Trail & Sim Types
 
@@ -170,6 +196,7 @@ data SimState = SimState
   , simG         :: Double
   , simDt        :: Double
   , simViewScale :: Double     -- metres per pixel
+  , simSoftening :: Double     -- softening length passed to Physics.step
   , simPaused    :: Bool       -- when True, advanceSim is a no-op
   }
 
@@ -185,7 +212,7 @@ togglePause :: SimState -> SimState        -- flips simPaused
 ```
 gloss simulate loop:
   advanceSim stepsPerFrame:
-    1. run Physics.step simG simDt N times on simWorld
+    1. run Physics.step simSoftening simG simDt N times on simWorld
     2. for each body, push its new position onto its Trail (bounded at 300)
   renderSim:
     SimState -> Picture   (reads simViewScale)
@@ -194,7 +221,8 @@ gloss simulate loop:
 `initSim` builds the `SimState` from a `Scenario`: it splits each
 `BodySpec` into a `Body` (→ `World`) and a `Style`, seeds each `Trail` with
 the body's starting position via `push p (emptyTrail trailLength)`, and
-copies `scenarioG`/`scenarioDt`/`scenarioViewScale` into the state.
+copies `scenarioG`/`scenarioDt`/`scenarioViewScale`/`scenarioSoftening` into
+the state.
 
 `advanceSim` runs the existing pure `Physics.step` N times, then prepends
 each body's new position onto its trail. Exactly one trail point is
@@ -263,8 +291,10 @@ All use realistic-but-approximate data and the new fields.
    View scale ~10⁶ km range.
 4. **`figure-eight.yaml`** — the stable three-body figure-eight
    choreography: three equal masses on the famous orbit, using the
-   well-known dimensionless initial conditions. Sets `gravity: 1` with a
-   tuned `timestep` and view scale; three distinct colours, no central body.
+   well-known dimensionless initial conditions. Sets `gravity: 1`,
+   `softening: 0`, with a tuned `timestep` and view scale; three distinct
+   colours, no central body. (Softening *must* be 0 here — the bodies and
+   distances are O(1), so any appreciable ε would suppress gravity.)
 
 ## Testing (`test/Spec.hs`)
 
@@ -279,7 +309,7 @@ asserted on).
   a known planet name, `Nothing` for an unknown name; `defaultRadius` value.
 - **`Scenario`** — decodes a body *with* `colour`/`radius`; defaults applied
   when both omitted (white, 4); **unknown colour name → decode failure**;
-  `metresPerPixel` default applied when omitted.
+  `metresPerPixel` and `softening` defaults applied when omitted (1.0e9, 0.0).
 - **`Sim`** — `initSim` seeds one trail point per body and produces
   trails/styles index-aligned with bodies, starting unpaused; `advanceSim`
   advances positions (world changes) and appends exactly one trail point per
