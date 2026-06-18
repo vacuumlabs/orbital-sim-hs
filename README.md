@@ -2,7 +2,8 @@
 
 A small N-body orbital mechanics simulator written in Haskell as a learning
 project. It loads initial conditions from a YAML file, integrates Newtonian
-gravity with a Velocity Verlet integrator, and animates the result in a
+gravity with a Velocity Verlet integrator, and animates the result — with
+coloured bodies, orbit trails, a live legend, and a pause toggle — in a
 window using `gloss`.
 
 ## Design
@@ -11,28 +12,52 @@ Pure core, effectful shell:
 
 - `Orbital.Vec2` — 2D vector math
 - `Orbital.Body` — `Body` and `World` domain types
-- `Orbital.Physics` — gravity + Velocity Verlet integrator (pure)
+- `Orbital.Physics` — gravity + Velocity Verlet integrator (softening is a
+  parameter)
+- `Orbital.Style` — gloss-free display attributes (colour, radius)
+- `Orbital.Trail` — bounded per-body position history
+- `Orbital.Sim` — the animated `SimState`: world + trails + styles + config
 - `Orbital.Scenario` — YAML decoding via aeson's `FromJSON`
-- `Orbital.Render` — `World -> gloss Picture`
-- `app/Main.hs` — the only `IO`: args, file load, gloss loop
+- `Orbital.Render` — `SimState -> gloss Picture` (only module touching gloss
+  colour)
+- `app/Main.hs` — the only `IO`: args, file load, gloss `play` loop
+
+## Controls
+
+- **Space** — pause / resume.
 
 ## Build & run
 
 ```bash
 cabal build all
-cabal run exe:orbital-sim                       # uses scenarios/solar-system.yaml
-cabal run exe:orbital-sim -- path/to/other.yaml # custom scenario
-cabal test                                      # unit + property tests
+cabal run exe:orbital-sim                                 # solar system (default)
+cabal run exe:orbital-sim -- scenarios/figure-eight.yaml  # a specific scenario
+cabal test                                                # unit + property tests
 ```
+
+## Example scenarios (`scenarios/`)
+
+- `solar-system.yaml` — the Sun and inner planets
+- `pluto-charon.yaml` — a true binary orbiting a shared barycentre
+- `jupiter-moons.yaml` — Jupiter and the four Galilean moons
+- `figure-eight.yaml` — the stable three-body figure-eight choreography
 
 ## Scenario format
 
 ```yaml
-gravity: 6.674e-11   # gravitational constant (SI)
-timestep: 3600       # fixed physics step, seconds
+gravity: 6.674e-11     # gravitational constant
+timestep: 3600         # fixed physics step, seconds
+metresPerPixel: 1.0e9  # optional view scale (default 1e9)
+softening: 0.0         # optional softening length, metres (default 0)
 bodies:
-  - name: Sun
-    mass: 1.989e30
-    position: [0.0, 0.0]   # metres
-    velocity: [0.0, 0.0]   # metres/second
+  - name: Earth
+    mass: 5.972e24
+    position: [1.496e11, 0.0]   # metres
+    velocity: [0.0, 29780.0]    # metres/second
+    colour: blue                # optional named colour (default white)
+    radius: 5                   # optional display radius, px (default 4)
 ```
+
+Named colours: stellar classes `star-o`..`star-m`, plus `red`, `orange`,
+`yellow`, `green`, `cyan`, `blue`, `violet`, `magenta`, `grey`, `brown`,
+`white`. An unknown name is a load error.
