@@ -83,5 +83,5 @@ renderSim s = pictures [trailsPic, bodiesPic, legendPic]
     footer =
       let n      = length bs
           rowY i = negate (rowGap * fromIntegral (n + i))
-      in  [ translate 0 (rowY 0) (color (greyN 0.7) (label "space to pause")) ]
+      in  [ translate 0 (rowY 0) (color (greyN 0.7) (label "space pause  -  +/- zoom  -  0 reset")) ]
           ++ [ translate 0 (rowY 1) (color red (label "PAUSED")) | simPaused s ]

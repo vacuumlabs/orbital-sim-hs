@@ -8,13 +8,13 @@ module Main where
 
 import Graphics.Gloss (Display(InWindow), black)
 import Graphics.Gloss.Interface.Pure.Game
-  ( play, Event(EventKey), Key(SpecialKey), SpecialKey(KeySpace)
+  ( play, Event(EventKey), Key(SpecialKey, Char), SpecialKey(KeySpace)
   , KeyState(Down) )
 import System.Environment (getArgs)
 import System.Exit (exitFailure)
 
 import Orbital.Scenario (loadScenario)
-import Orbital.Sim (SimState, initSim, advanceSim, togglePause)
+import Orbital.Sim (SimState, initSim, advanceSim, togglePause, zoomBy, resetZoom)
 import Orbital.Render (renderSim, windowSize)
 
 -- | Physics steps advanced per rendered frame (each uses the scenario's
@@ -22,9 +22,13 @@ import Orbital.Render (renderSim, windowSize)
 stepsPerFrame :: Int
 stepsPerFrame = 24
 
--- | Spacebar toggles pause; every other event is ignored.
+-- | Spacebar toggles pause; +/- zoom; 0 resets zoom; other events ignored.
 handleEvent :: Event -> SimState -> SimState
 handleEvent (EventKey (SpecialKey KeySpace) Down _ _) = togglePause
+handleEvent (EventKey (Char '+') Down _ _)            = zoomBy 0.8   -- zoom in
+handleEvent (EventKey (Char '=') Down _ _)            = zoomBy 0.8   -- (+ without Shift)
+handleEvent (EventKey (Char '-') Down _ _)            = zoomBy 1.25  -- zoom out
+handleEvent (EventKey (Char '0') Down _ _)            = resetZoom
 handleEvent _                                         = id
 
 main :: IO ()
