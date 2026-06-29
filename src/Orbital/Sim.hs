@@ -7,6 +7,8 @@ module Orbital.Sim
   , initSim
   , advanceSim
   , togglePause
+  , zoomBy
+  , resetZoom
   ) where
 
 import Orbital.Body
@@ -29,7 +31,8 @@ data SimState = SimState
   , simStyles    :: ![Style]    -- index-aligned; static
   , simG         :: !Double
   , simDt        :: !Double
-  , simViewScale :: !Double     -- metres per pixel
+  , simViewScale :: !Double     -- metres per pixel (live; changed by zoom)
+  , simBaseScale :: !Double     -- the scenario's original metresPerPixel (for reset)
   , simSoftening :: !Double     -- softening length passed to Physics.step
   , simPaused    :: !Bool       -- when True, advanceSim is a no-op
   } deriving (Eq, Show)
@@ -45,6 +48,7 @@ initSim sc = SimState
   , simG         = scenarioG sc
   , simDt        = scenarioDt sc
   , simViewScale = scenarioViewScale sc
+  , simBaseScale = scenarioViewScale sc
   , simSoftening = scenarioSoftening sc
   , simPaused    = False
   }
@@ -66,3 +70,18 @@ advanceSim n s
 -- | Flip the paused flag.
 togglePause :: SimState -> SimState
 togglePause s = s { simPaused = not (simPaused s) }
+
+-- | Multiply the live view scale by @factor@, clamped to
+--   [base/1000, base*1000]. Zooming *in* uses a factor < 1 (fewer metres per
+--   pixel); zooming out uses a factor > 1. Clamping relative to the base
+--   scale keeps the limits sensible whatever the scenario's scale.
+zoomBy :: Double -> SimState -> SimState
+zoomBy factor s =
+  let lo     = simBaseScale s / 1000
+      hi     = simBaseScale s * 1000
+      scaled = simViewScale s * factor
+  in s { simViewScale = max lo (min hi scaled) }
+
+-- | Restore the scenario's original view scale.
+resetZoom :: SimState -> SimState
+resetZoom s = s { simViewScale = simBaseScale s }

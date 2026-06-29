@@ -158,6 +158,20 @@ main = hspec $ do
       maximum (map (length . trailPoints) (simTrails s')) `shouldBe` trailLength
     it "togglePause flips the paused flag" $
       simPaused (togglePause (initSim scn)) `shouldBe` True
+    it "zoomBy reduces the view scale when zooming in" $
+      simViewScale (zoomBy 0.8 (initSim scn)) `shouldBe` (scenarioViewScale scn * 0.8)
+    it "zoomBy round-trips with reciprocal factors" $
+      simViewScale (zoomBy 1.25 (zoomBy 0.8 (initSim scn)))
+        `shouldBe` scenarioViewScale scn
+    it "zoomBy clamps at the lower bound (base / 1000)" $ do
+      let s = iterate (zoomBy 0.8) (initSim scn) !! 100
+      simViewScale s `shouldBe` (simBaseScale s / 1000)
+    it "zoomBy clamps at the upper bound (base * 1000)" $ do
+      let s = iterate (zoomBy 1.25) (initSim scn) !! 100
+      simViewScale s `shouldBe` (simBaseScale s * 1000)
+    it "resetZoom restores the base scale" $ do
+      let s = resetZoom (zoomBy 0.8 (zoomBy 0.8 (initSim scn)))
+      simViewScale s `shouldBe` simBaseScale s
 
   describe "Style.colourByName" $ do
     it "resolves a stellar (MK class) colour name" $
