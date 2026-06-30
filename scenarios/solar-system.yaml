@@ -1,4 +1,14 @@
-# Our inner solar system. Default view scale (1e9 m/px), no softening.
+# The full solar system: the Sun, all eight planets, and the major moons.
+#
+# Scale note: the default view (1e9 m/px) frames the INNER system. The gas
+# giants sit far off-screen at this scale and moon–planet gaps are sub-pixel,
+# so use the zoom controls: '-' a dozen times to take in the outer planets,
+# '+' to close in on a planet and separate its moons. ('0' resets.)
+#
+# Each moon's position is its planet's position plus the moon's orbital
+# radius (placed on the far side along +x), and its velocity is the planet's
+# velocity plus the moon's orbital speed (so it orbits prograde). Triton
+# orbits Neptune retrograde, so its orbital speed is subtracted instead.
 gravity: 6.674e-11
 timestep: 3600          # 1 hour per step
 bodies:
@@ -8,27 +18,121 @@ bodies:
     velocity: [0.0, 0.0]
     colour: star-g
     radius: 14
+
+  # --- Mercury ---
   - name: Mercury
     mass: 3.285e23
     position: [5.79e10, 0.0]
     velocity: [0.0, 47360.0]
     colour: grey
     radius: 3
+
+  # --- Venus ---
   - name: Venus
     mass: 4.867e24
     position: [1.082e11, 0.0]
     velocity: [0.0, 35020.0]
     colour: yellow
     radius: 5
+
+  # --- Earth + Moon ---
   - name: Earth
     mass: 5.972e24
     position: [1.496e11, 0.0]
     velocity: [0.0, 29780.0]
     colour: blue
     radius: 5
+  - name: Moon
+    mass: 7.342e22
+    position: [1.499844e11, 0.0]   # Earth + 384,400 km
+    velocity: [0.0, 30802.0]       # 29780 + 1022 (lunar orbital speed)
+    colour: grey
+    radius: 2
+
+  # --- Mars ---
   - name: Mars
     mass: 6.417e23
     position: [2.279e11, 0.0]
     velocity: [0.0, 24070.0]
     colour: red
     radius: 4
+
+  # --- Jupiter + Galilean moons ---
+  - name: Jupiter
+    mass: 1.898e27
+    position: [7.785e11, 0.0]
+    velocity: [0.0, 13070.0]
+    colour: orange
+    radius: 11
+  - name: Io
+    mass: 8.93e22
+    position: [7.789217e11, 0.0]   # Jupiter + 421,700 km
+    velocity: [0.0, 30400.0]       # 13070 + 17330
+    colour: yellow
+    radius: 2
+  - name: Europa
+    mass: 4.8e22
+    position: [7.791711e11, 0.0]   # Jupiter + 671,100 km
+    velocity: [0.0, 26810.0]       # 13070 + 13740
+    colour: white
+    radius: 2
+  - name: Ganymede
+    mass: 1.4819e23
+    position: [7.795704e11, 0.0]   # Jupiter + 1,070,400 km
+    velocity: [0.0, 23950.0]       # 13070 + 10880
+    colour: grey
+    radius: 3
+  - name: Callisto
+    mass: 1.0759e23
+    position: [7.803827e11, 0.0]   # Jupiter + 1,882,700 km
+    velocity: [0.0, 21274.0]       # 13070 + 8204
+    colour: brown
+    radius: 3
+
+  # --- Saturn + Titan ---
+  - name: Saturn
+    mass: 5.683e26
+    position: [1.434e12, 0.0]
+    velocity: [0.0, 9690.0]
+    colour: yellow
+    radius: 9
+  - name: Titan
+    mass: 1.3452e23
+    position: [1.4352218e12, 0.0]  # Saturn + 1,221,800 km
+    velocity: [0.0, 15260.0]       # 9690 + 5570
+    colour: orange
+    radius: 2
+
+  # --- Uranus + Titania, Oberon ---
+  - name: Uranus
+    mass: 8.681e25
+    position: [2.871e12, 0.0]
+    velocity: [0.0, 6800.0]
+    colour: cyan
+    radius: 7
+  - name: Titania
+    mass: 3.4e21
+    position: [2.8714363e12, 0.0]  # Uranus + 436,300 km
+    velocity: [0.0, 10440.0]       # 6800 + 3640
+    colour: grey
+    radius: 2
+  - name: Oberon
+    mass: 3.08e21
+    position: [2.8715835e12, 0.0]  # Uranus + 583,500 km
+    velocity: [0.0, 9950.0]        # 6800 + 3150
+    colour: grey
+    radius: 2
+
+  # --- Neptune + Triton (retrograde) ---
+  - name: Neptune
+    mass: 1.024e26
+    position: [4.495e12, 0.0]
+    velocity: [0.0, 5430.0]
+    colour: blue
+    radius: 7
+  - name: Triton
+    mass: 2.139e22
+    position: [4.4953548e12, 0.0]  # Neptune + 354,800 km
+    velocity: [0.0, 1040.0]        # 5430 - 4390 (retrograde orbit)
+    colour: white
+    radius: 2
