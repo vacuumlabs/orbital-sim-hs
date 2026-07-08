@@ -26,7 +26,8 @@ Pure core, effectful shell:
 
 - **Space** — pause / resume.
 - **`+` / `-`** — zoom in / out.
-- **`0`** — reset zoom to the scenario's default.
+- **`.`** — reset view to the scenario's default.
+- **arrow keys** — pan the view.
 
 ## Build & run
 

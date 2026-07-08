@@ -172,6 +172,19 @@ main = hspec $ do
     it "resetZoom restores the base scale" $ do
       let s = resetZoom (zoomBy 0.8 (zoomBy 0.8 (initSim scn)))
       simViewScale s `shouldBe` simBaseScale s
+    it "panBy moves the view centre scaled by the current view scale" $
+      simViewCentre (panBy (Vec2 1 0) (initSim scn))
+        `shouldBe` Vec2 (negate (scenarioViewScale scn)) 0
+    it "panBy accumulates across multiple calls" $
+      simViewCentre (panBy (Vec2 1 0) (panBy (Vec2 1 0) (initSim scn)))
+        `shouldBe` Vec2 (negate (2 * scenarioViewScale scn)) 0
+    it "panBy scales with zoom, so the same delta pans less when zoomed in" $ do
+      let zoomed = zoomBy 0.8 (initSim scn)
+      simViewCentre (panBy (Vec2 1 0) zoomed)
+        `shouldBe` Vec2 (negate (simViewScale zoomed)) 0
+    it "resetPan restores the view centre to zero" $ do
+      let s = resetPan (panBy (Vec2 1 0) (initSim scn))
+      simViewCentre s `shouldBe` zero
 
   describe "Style.colourByName" $ do
     it "resolves a stellar (MK class) colour name" $
@@ -188,9 +201,14 @@ main = hspec $ do
   describe "Render.toScreen" $ do
     it "scales simulation metres down to screen pixels" $
       -- With 1e9 metres per pixel, 1.496e11 m -> 149.6 px.
-      toScreen 1.0e9 (Vec2 1.496e11 0) `shouldBe` (149.6, 0.0)
+      toScreen 1.0e9 zero (Vec2 1.496e11 0) `shouldBe` (149.6, 0.0)
     it "maps the origin to the screen centre" $
-      toScreen 1.0e9 zero `shouldBe` (0.0, 0.0)
+      toScreen 1.0e9 zero zero `shouldBe` (0.0, 0.0)
+    it "renders a body at the view centre at the screen origin" $
+      -- Sim.hs documents simViewCentre as "centre of the viewport" -- a
+      -- body sitting exactly there should map to screen (0,0) regardless
+      -- of where the viewport itself has been panned to.
+      toScreen 1.0e9 (Vec2 5.0e10 0) (Vec2 5.0e10 0) `shouldBe` (0.0, 0.0)
 
   describe "Render.formatSpeed" $ do
     it "formats m/s as km/s with one decimal" $

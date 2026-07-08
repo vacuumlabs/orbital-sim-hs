@@ -64,5 +64,7 @@ palette =
   , ("brown",   rgb 150 100  60)
   , ("white",   rgb 255 255 255)
   ]
-  where
-    rgb r g b = Colour (r / 255) (g / 255) (b / 255)
+
+-- | Converts from 0..255 based representation to 0..1 floating point colour representation
+rgb :: Float -> Float -> Float -> Colour
+rgb r g b = Colour (r / 255) (g / 255) (b / 255)

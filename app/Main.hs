@@ -8,13 +8,14 @@ module Main where
 
 import Graphics.Gloss (Display(InWindow), black)
 import Graphics.Gloss.Interface.Pure.Game
-  ( play, Event(EventKey), Key(SpecialKey, Char), SpecialKey(KeySpace)
+  ( play, Event(EventKey), Key(SpecialKey, Char), SpecialKey(KeySpace, KeyLeft, KeyRight, KeyDown, KeyUp)
   , KeyState(Down) )
 import System.Environment (getArgs)
 import System.Exit (exitFailure)
 
 import Orbital.Scenario (loadScenario)
-import Orbital.Sim (SimState, initSim, advanceSim, togglePause, zoomBy, resetZoom)
+import Orbital.Sim (SimState, initSim, advanceSim, togglePause, zoomBy, resetZoom, panBy, resetPan)
+import Orbital.Vec2
 import Orbital.Render (renderSim, windowSize)
 
 -- | Physics steps advanced per rendered frame (each uses the scenario's
@@ -28,7 +29,11 @@ handleEvent (EventKey (SpecialKey KeySpace) Down _ _) = togglePause
 handleEvent (EventKey (Char '+') Down _ _)            = zoomBy 0.8   -- zoom in
 handleEvent (EventKey (Char '=') Down _ _)            = zoomBy 0.8   -- (+ without Shift)
 handleEvent (EventKey (Char '-') Down _ _)            = zoomBy 1.25  -- zoom out
-handleEvent (EventKey (Char '0') Down _ _)            = resetZoom
+handleEvent (EventKey (Char '.') Down _ _)            = resetZoom . resetPan
+handleEvent (EventKey (SpecialKey KeyLeft) Down _ _)  = panBy (Vec2 30 0)
+handleEvent (EventKey (SpecialKey KeyRight) Down _ _) = panBy (Vec2 (-30) 0)
+handleEvent (EventKey (SpecialKey KeyUp) Down _ _)    = panBy (Vec2 0 (-30))
+handleEvent (EventKey (SpecialKey KeyDown) Down _ _)  = panBy (Vec2 0 30)
 handleEvent _                                         = id
 
 main :: IO ()
@@ -41,15 +46,15 @@ main = do
   case result of
     Left err -> do
       putStrLn ("Failed to load scenario '" ++ path ++ "':")
-      putStrLn (show err)
+      print err
       exitFailure
-    Right sc -> do
+    Right scenario -> do
       let (w, h) = windowSize
       play
         (InWindow "Orbital Sim" (w, h) (100, 100))
         black
         60                          -- frames per second
-        (initSim sc)
+        (initSim scenario)
         renderSim
         handleEvent
         -- gloss passes a variable wall-clock dt; we ignore it and advance a

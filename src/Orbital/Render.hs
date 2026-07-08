@@ -24,10 +24,10 @@ windowSize = (800, 800)
 
 -- | Convert a simulation position (metres) to screen coordinates (pixels)
 --   given metres-per-pixel. gloss puts the origin at the window centre.
-toScreen :: Double -> Vec2 -> (Float, Float)
-toScreen metresPerPixel (Vec2 x y) =
-  ( realToFrac (x / metresPerPixel)
-  , realToFrac (y / metresPerPixel) )
+toScreen :: Double -> Vec2 -> Vec2 -> (Float, Float)
+toScreen metresPerPixel (Vec2 centrex centrey) (Vec2 x y) =
+  ( realToFrac ((x - centrex) / metresPerPixel)
+  , realToFrac ((y - centrey) / metresPerPixel) )
 
 -- | Format a speed in m/s as km/s with one decimal, e.g. 29780 -> "29.8 km/s".
 formatSpeed :: Double -> String
@@ -42,6 +42,7 @@ renderSim :: SimState -> Picture
 renderSim s = pictures [trailsPic, bodiesPic, legendPic]
   where
     vscale = simViewScale s
+    centre = simViewCentre s
     bs     = bodies (simWorld s)
     styles = simStyles s
     trails = simTrails s
@@ -49,12 +50,12 @@ renderSim s = pictures [trailsPic, bodiesPic, legendPic]
     -- Trails: a line through each body's past positions, in its colour.
     trailsPic = pictures
       [ color (toGloss (styleColour st))
-              (line (map (toScreen vscale) (trailPoints tr)))
+              (line (map (toScreen vscale centre) (trailPoints tr)))
       | (st, tr) <- zip styles trails ]
 
     -- Bodies: a filled disc of the body's radius and colour.
     bodiesPic = pictures
-      [ let (px, py) = toScreen vscale (bodyPos b)
+      [ let (px, py) = toScreen vscale centre (bodyPos b)
         in translate px py
                      (color (toGloss (styleColour st)) (circleSolid (styleRadius st)))
       | (b, st) <- zip bs styles ]
@@ -81,7 +82,11 @@ renderSim s = pictures [trailsPic, bodiesPic, legendPic]
           (color white (label (bodyName b ++ "  " ++ formatSpeed (magnitude (bodyVel b))))) ]
 
     footer =
-      let n      = length bs
-          rowY i = negate (rowGap * fromIntegral (n + i))
-      in  [ translate 0 (rowY 0) (color (greyN 0.7) (label "space pause  -  +/- zoom  -  0 reset")) ]
-          ++ [ translate 0 (rowY 1) (color red (label "PAUSED")) | simPaused s ]
+      let n         = length bs
+          hintLines = [ "space pause", "+/- zoom", ". reset view", "arrows - pan" ]
+          rowY i    = negate (rowGap * fromIntegral (n + i))
+          hintPics  = [ translate 0 (rowY i) (color (greyN 0.7) (label line'))
+                      | (i, line') <- zip [0 :: Int ..] hintLines ]
+          pausedY   = rowY (length hintLines)
+      in  hintPics
+          ++ [ translate 0 pausedY (color red (label "PAUSED")) | simPaused s ]

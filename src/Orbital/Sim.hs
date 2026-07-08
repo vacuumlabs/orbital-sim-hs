@@ -9,8 +9,11 @@ module Orbital.Sim
   , togglePause
   , zoomBy
   , resetZoom
+  , panBy
+  , resetPan
   ) where
 
+import Orbital.Vec2
 import Orbital.Body
 import Orbital.Physics (step)
 import Orbital.Style (Style)
@@ -26,15 +29,16 @@ trailLength = 300
 --   removes, or reorders bodies — it maps over them with 'zipWith', so the
 --   list keeps the same length and order forever.
 data SimState = SimState
-  { simWorld     :: !World
-  , simTrails    :: ![Trail]    -- index-aligned with bodies simWorld
-  , simStyles    :: ![Style]    -- index-aligned; static
-  , simG         :: !Double
-  , simDt        :: !Double
-  , simViewScale :: !Double     -- metres per pixel (live; changed by zoom)
-  , simBaseScale :: !Double     -- the scenario's original metresPerPixel (for reset)
-  , simSoftening :: !Double     -- softening length passed to Physics.step
-  , simPaused    :: !Bool       -- when True, advanceSim is a no-op
+  { simWorld      :: !World
+  , simTrails     :: ![Trail]    -- index-aligned with bodies simWorld
+  , simStyles     :: ![Style]    -- index-aligned; static
+  , simG          :: !Double
+  , simDt         :: !Double
+  , simViewScale  :: !Double     -- metres per pixel (live; changed by zoom)
+  , simBaseScale  :: !Double     -- the scenario's original metresPerPixel (for reset)
+  , simSoftening  :: !Double     -- softening length passed to Physics.step
+  , simPaused     :: !Bool       -- when True, advanceSim is a no-op
+  , simViewCentre :: !Vec2       -- centre of the viewport
   } deriving (Eq, Show)
 
 -- | Build the initial simulation state from a parsed scenario. Each body's
@@ -42,15 +46,16 @@ data SimState = SimState
 --   Starts unpaused.
 initSim :: Scenario -> SimState
 initSim sc = SimState
-  { simWorld     = World bs
-  , simTrails    = [ push (bodyPos b) (emptyTrail trailLength) | b <- bs ]
-  , simStyles    = map specStyle specs
-  , simG         = scenarioG sc
-  , simDt        = scenarioDt sc
-  , simViewScale = scenarioViewScale sc
-  , simBaseScale = scenarioViewScale sc
-  , simSoftening = scenarioSoftening sc
-  , simPaused    = False
+  { simWorld      = World bs
+  , simTrails     = [ push (bodyPos b) (emptyTrail trailLength) | b <- bs ]
+  , simStyles     = map specStyle specs
+  , simG          = scenarioG sc
+  , simDt         = scenarioDt sc
+  , simViewScale  = scenarioViewScale sc
+  , simBaseScale  = scenarioViewScale sc
+  , simSoftening  = scenarioSoftening sc
+  , simPaused     = False
+  , simViewCentre = zero
   }
   where
     specs = scenarioSpecs sc
@@ -85,3 +90,14 @@ zoomBy factor s =
 -- | Restore the scenario's original view scale.
 resetZoom :: SimState -> SimState
 resetZoom s = s { simViewScale = simBaseScale s }
+
+panBy :: Vec2 -> SimState -> SimState
+panBy by s = 
+  let 
+    newPos = simViewCentre s .-. byScaled
+    byScaled = by .* simViewScale s
+  in s { simViewCentre = newPos }
+
+-- | Restore the scenario's pan to origin.
+resetPan :: SimState -> SimState
+resetPan s = s { simViewCentre = zero }
