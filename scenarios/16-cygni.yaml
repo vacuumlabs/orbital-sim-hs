@@ -1,0 +1,76 @@
+# The full 16 Cygni hierarchical triple system: two Sun-like stars (A, B)
+# in a very wide pair, A itself in a closer pair with the red dwarf C, and
+# B hosting the eccentric gas giant Bb from the single-star version of
+# this scenario. Four bodies, three nested orbital scales.
+#
+# HOW THE POSITIONS WERE BUILT (nested/hierarchical composition): for a
+# system like this, each level's position/velocity is computed relative to
+# its own local pair, then ADDED onto the position/velocity of whichever
+# body it's nested inside, level by level:
+#   - B-Bb (innermost): from the single-star scenario, unchanged.
+#   - A-B (wide pair): computed independently, then added onto B's (and
+#     Bb's) position/velocity, and separately onto A's.
+#   - A-C (close pair): computed independently, then added onto A's
+#     position/velocity (which already includes its share of the A-B
+#     orbit), and separately onto C's.
+# This is the general technique for turning nested binary orbital elements
+# (common in real hierarchical star systems) into flat N-body coordinates.
+#
+# WHAT'S REAL VS. ASSUMED HERE -- please read before trusting these numbers:
+#   - B-Bb: real data, seeded at periastron via vis-viva (see the previous
+#     single-star scenario's derivation). Genuinely eccentric, e = 0.689.
+#   - A-B separation (860 AU) is the article's stated CURRENT distance, but
+#     the true orbit is only loosely constrained -- literature allows a
+#     semi-major axis anywhere from 877 to 15,180 AU (period 18,200 to 1.3
+#     million years). Treating 860 AU as a circular orbit gives an implied
+#     period of ~17,540 years, close to but below even the low end of that
+#     range -- a nominal, illustrative choice, not a scientific fit.
+#   - 16 Cygni C's mass has NO published value (Wikipedia lists its type
+#     as "M?V", uncertain). 0.40 solar masses is used here as a typical
+#     M-dwarf placeholder, clearly not sourced from the article.
+#   - The A-C orbit is even less certain: Wikipedia states outright that
+#     "the orbital elements of the A-C binary are currently unknown." The
+#     73 AU separation is real (a projected separation), but the circular
+#     orbit built from it (using the assumed mass above) is illustrative
+#     only -- it shows the right STRUCTURE (a closer pair orbiting within
+#     a much wider one) without claiming to be the real motion.
+#
+# In short: trust B-Bb's dynamics; treat A, B's wide orbit, and C's
+# existence/position as "the real architecture of the system, illustrated"
+# rather than precise physics -- the data to do better doesn't exist yet.
+#
+# Both A-B(wide) and A-C(close) "orbits" are so slow (~17,540 and ~517
+# years respectively, by this approximation) that neither will show any
+# visible motion in any realistic viewing session -- only Bb's ~2.2-year
+# orbit is fast enough to actually watch.
+#
+# Default view frames the B-Bb ellipse, same as the single-star scenario;
+# zoom out roughly 26 times ('-') to see A and C come into view.
+gravity: 6.674e-11
+timestep: 10800          # 3 hours -- resolves Bb's fast periastron passage
+metresPerPixel: 1.4e9    # frames the B-Bb ellipse; zoom out to see A and C
+bodies:
+  - name: 16 Cygni B
+    mass: 2.0079e30         # 1.010 solar masses, G2.5Vb (Sun-like)
+    position: [-1.8125e8, 6.5791e13]
+    velocity: [-746.8, -118.6]
+    colour: star-g
+    radius: 12
+  - name: 16 Cygni Bb
+    mass: 4.5172e27         # 2.38 Jupiter masses
+    position: [8.0603e10, 6.5791e13]
+    velocity: [-746.8, 52724.9]     # vis-viva speed at periastron (tangential)
+    colour: red               # swings from a scorching periastron to a cold apastron
+    radius: 10
+  - name: 16 Cygni A
+    mass: 2.1024e30         # 1.057 solar masses, G1.5Vb (Sun-like)
+    position: [-2.9982e12, -6.2865e13]
+    velocity: [713.6, -1155.3]
+    colour: star-g
+    radius: 13
+  - name: 16 Cygni C
+    mass: 7.956e29          # ASSUMED 0.40 solar masses (no published value)
+    position: [7.9226e12, -6.2865e13]
+    velocity: [713.6, 3053.0]
+    colour: star-m
+    radius: 4

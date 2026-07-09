@@ -47,6 +47,10 @@ cabal test                                                # unit + property test
 - `pluto-charon.yaml` — a true binary orbiting a shared barycentre
 - `jupiter-moons.yaml` — Jupiter and the four Galilean moons
 - `figure-eight.yaml` — the stable three-body figure-eight choreography
+- `alpha-centauri.yaml` — the Alpha Centauri A/B binary plus distant Proxima Centauri
+- `kepler-16.yaml` — a circumbinary planet orbiting both stars of a close binary
+- `16-cygni.yaml` — the full A/B/C triple, with an eccentric (e = 0.69) planet around B
+- `tau-ceti.yaml` — a Sun-like star with four disputed/unconfirmed planet candidates
 
 ## Scenario format
 

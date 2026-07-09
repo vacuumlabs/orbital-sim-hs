@@ -1,0 +1,54 @@
+# Tau Ceti and its four planet candidates (g, h, e, f).
+#
+# IMPORTANT CAVEAT, please read: NONE of these planets are confirmed.
+# Per Wikipedia: g and h are "unconfirmed" 2017 candidates (though with
+# tightly-constrained orbits); e is "disputed (demoted to false
+# positive)"; f is a "candidate". Three earlier candidates (b, c, d, from
+# a 2012 announcement) were fully retracted after being shown to be
+# stellar-activity noise. Most significantly, a 2025 study using newer
+# ESPRESSO data is cited as concluding "there remains no unambiguous
+# evidence of planets" around Tau Ceti at all. All four bodies here are
+# included anyway, at the user's request, purely as an illustration of
+# the published candidate orbits -- treat every planet in this file as
+# "might not actually exist," not as established fact. The star itself
+# is real and solid; only the planets are in question.
+#
+# Circular-orbit approximation (star assumed fixed, matching how this
+# repo's other single-star scenarios treat their primary, e.g. the Sun
+# in solar-system.yaml). Velocities derived from v = sqrt(G*M_star/a);
+# cross-checked by recomputing each period from that velocity and
+# comparing to the article's stated period -- all four agree to <1%.
+gravity: 6.674e-11
+timestep: 1800           # 30 min -- resolves the fastest candidate (g, ~20 d)
+metresPerPixel: 5.5e8    # frames all four candidate orbits
+bodies:
+  - name: Tau Ceti
+    mass: 1.5912e30         # 0.800 solar masses, G8V
+    position: [0.0, 0.0]
+    velocity: [0.0, 0.0]
+    colour: star-g
+    radius: 11
+  - name: Tau Ceti g
+    mass: 1.0451e25         # >=1.75 Earth masses -- UNCONFIRMED candidate
+    position: [1.9897e10, 0.0]
+    velocity: [0.0, 73057.3]
+    colour: red
+    radius: 2
+  - name: Tau Ceti h
+    mass: 1.0929e25         # >=1.83 Earth masses -- UNCONFIRMED candidate
+    position: [3.6353e10, 0.0]
+    velocity: [0.0, 54048.9]
+    colour: orange
+    radius: 2
+  - name: Tau Ceti e
+    mass: 2.3470e25         # >=3.93 Earth masses -- DISPUTED, demoted to false positive
+    position: [8.2579e10, 0.0]
+    velocity: [0.0, 35860.8]
+    colour: green
+    radius: 2
+  - name: Tau Ceti f
+    mass: 2.3470e25         # >=3.93 Earth masses -- CANDIDATE, not confirmed
+    position: [2.0196e11, 0.0]
+    velocity: [0.0, 22931.0]
+    colour: cyan
+    radius: 2

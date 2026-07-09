@@ -293,7 +293,11 @@ main = hspec $ do
           [ "scenarios/solar-system.yaml"
           , "scenarios/pluto-charon.yaml"
           , "scenarios/jupiter-moons.yaml"
-          , "scenarios/figure-eight.yaml" ]
+          , "scenarios/figure-eight.yaml"
+          , "scenarios/alpha-centauri.yaml"
+          , "scenarios/kepler-16.yaml"
+          , "scenarios/16-cygni.yaml"
+          , "scenarios/tau-ceti.yaml" ]
     mapM_ (\path ->
       it ("decodes " ++ path) $ do
         result <- loadScenario path

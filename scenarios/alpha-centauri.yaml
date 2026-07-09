@@ -1,0 +1,67 @@
+# The Alpha Centauri triple star system: the close A-B binary, orbited at
+# vast distance by the red dwarf Proxima Centauri, which in turn hosts two
+# confirmed planets.
+#
+# A and B orbit each other every ~80 years at a separation comparable to
+# Uranus's distance from the Sun. Proxima orbits the A-B pair roughly
+# 560x farther out, taking ~511,000 years to do so -- so far and so slow
+# that it is, for practical purposes, stationary on any watchable
+# timescale. Zoom out (~28 presses of '-') to see just how far away it
+# really is; the default view frames the A-B pair. Proxima's own planets
+# are similarly dwarfed by Proxima c's orbit -- zoom in on Proxima to see
+# them separate out.
+#
+# All initial velocities are the CIRCULAR-orbit approximation at the
+# given mean separation (matching the simplification used elsewhere in
+# this repo, e.g. jupiter-moons.yaml), not the true eccentric orbit
+# (A-B's real eccentricity is 0.52). Data: Wikipedia, "Alpha Centauri".
+#
+# Planets included: Proxima b and d (both confirmed). Proxima c is also
+# included though its existence remains disputed (a 2022 study challenged
+# it) -- its orbital elements are well-characterised regardless, so it's
+# marked but not omitted. NOT included: Alpha Centauri Ab (candidate; the
+# article gives conflicting distances of ~1.1 AU and ~2 AU, too uncertain
+# to place), Alpha Centauri Bb (fully disproven -- shown to be an
+# instrumental artefact), and Alpha Centauri Bc (not a claimed discovery,
+# just a single unconfirmed transit-like event).
+gravity: 6.674e-11
+timestep: 86400          # 1 day -- resolves the ~80-year A-B orbit finely
+metresPerPixel: 2.0e10   # frames the A-B pair; Proxima needs zooming out to see
+bodies:
+  - name: Alpha Centauri A
+    mass: 2.1457e30        # 1.0788 solar masses
+    position: [-1.5941e12, 0.0]
+    velocity: [0.0, -3979.2]
+    colour: star-g          # G2V -- Sun-like
+    radius: 12
+  - name: Alpha Centauri B
+    mass: 1.8084e30        # 0.9092 solar masses
+    position: [1.8914e12, 0.0]
+    velocity: [0.0, 4721.4]
+    colour: star-k          # K1V -- orange dwarf
+    radius: 10
+  - name: Proxima Centauri
+    mass: 2.4286e29        # 0.1221 solar masses
+    position: [0.0, 1.9448e15]   # ~13,000 AU from the A-B pair
+    velocity: [-757.8, 0.0]
+    colour: star-m          # M6-Ve -- red dwarf
+    radius: 3
+  - name: Proxima Centauri d
+    mass: 1.7319e24        # 0.29 Earth masses -- confirmed 2025
+    position: [4.3319e9, 1.9448e15]    # ~0.029 AU from Proxima; a derived
+                                        # from its 5.15-day period via Kepler
+    velocity: [-757.8, 61169.3]
+    colour: grey             # tiny, ultra-close, likely scorched
+    radius: 2
+  - name: Proxima Centauri b
+    mass: 6.9872e24        # 1.17 Earth masses -- confirmed 2016
+    position: [7.3304e9, 1.9448e15]    # ~0.049 AU from Proxima (given)
+    velocity: [-757.8, 47022.7]
+    colour: green             # in Proxima's habitable zone
+    radius: 2
+  - name: Proxima Centauri c
+    mass: 4.1804e25        # ~7 Earth masses -- DISPUTED existence
+    position: [2.2290e11, 1.9448e15]   # ~1.49 AU from Proxima (given)
+    velocity: [-757.8, 8527.3]
+    colour: violet
+    radius: 2

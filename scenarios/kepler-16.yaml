@@ -1,0 +1,41 @@
+# Kepler-16: a circumbinary planet (nicknamed "Tatooine") orbiting both
+# stars of a close binary at once -- unlike Alpha Centauri's Proxima (which
+# orbits one star's whole binary neighbourhood from vastly farther out),
+# Kepler-16b orbits the combined A-B pair directly, only ~3x farther out
+# than the stars orbit each other. All three bodies comfortably fit in one
+# view, no extreme zooming required.
+#
+# The A-B pair is a FAST binary: only ~41 days per orbit (vs. the planet's
+# ~229 days), so at default playback the two stars visibly whirl around
+# each other in a couple of seconds while the planet drifts far more
+# slowly around both -- a real consequence of the actual orbital periods,
+# not a rendering artefact.
+#
+# Velocities are the circular-orbit approximation at each body's mean
+# separation (same method as the other scenarios here); the planet's own
+# orbit is derived from its period the same way, cross-checked against
+# the circular vis-viva formula (agrees to ~1%, consistent with its very
+# low real eccentricity of 0.0069). Neither star is Sun-like: A is a
+# K-dwarf, B an M-dwarf. Data: Wikipedia, "Kepler-16".
+gravity: 6.674e-11
+timestep: 1800           # 30 min -- resolves the fast ~41-day A-B orbit
+metresPerPixel: 3.0e8    # frames the planet's orbit; A-B pair still clearly visible
+bodies:
+  - name: Kepler-16A
+    mass: 1.4003e30         # 0.704 solar masses, K-type main sequence
+    position: [-7.6262e9, 0.0]
+    velocity: [0.0, -13501.1]
+    colour: star-k
+    radius: 9
+  - name: Kepler-16B
+    mass: 4.0854e29         # 0.2054 solar masses, M-type red dwarf
+    position: [2.6139e10, 0.0]
+    velocity: [0.0, 46274.3]
+    colour: star-m
+    radius: 5
+  - name: Kepler-16b
+    mass: 6.3203e26         # 0.333 Jupiter masses -- the circumbinary planet
+    position: [0.0, 1.0544e11]   # 0.7048 AU from the A-B barycentre
+    velocity: [-33516.1, 0.0]
+    colour: cyan
+    radius: 8
