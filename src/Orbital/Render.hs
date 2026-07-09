@@ -83,7 +83,7 @@ renderSim s = pictures [trailsPic, bodiesPic, legendPic]
 
     footer =
       let n         = length bs
-          hintLines = [ "space pause", "+/- zoom", ". reset view", "arrows - pan" ]
+          hintLines = [ "space pause", "+/- zoom", ". reset view", "arrows - pan", "[/] speed up/down" ]
           rowY i    = negate (rowGap * fromIntegral (n + i))
           hintPics  = [ translate 0 (rowY i) (color (greyN 0.7) (label line'))
                       | (i, line') <- zip [0 :: Int ..] hintLines ]

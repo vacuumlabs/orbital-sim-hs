@@ -4,6 +4,7 @@
 module Orbital.Sim
   ( SimState(..)
   , trailLength
+  , defaultStepsPerFrame
   , initSim
   , advanceSim
   , togglePause
@@ -11,6 +12,8 @@ module Orbital.Sim
   , resetZoom
   , panBy
   , resetPan
+  , speedUpBy
+  , resetSpeed
   ) where
 
 import Orbital.Vec2
@@ -23,6 +26,11 @@ import Orbital.Scenario
 -- | Number of past positions retained per body (~5 s at 60 fps).
 trailLength :: Int
 trailLength = 300
+
+-- | Physics steps advanced per rendered frame (each uses the scenario's
+--   fixed dt; more steps = faster motion without hurting stability).
+defaultStepsPerFrame :: Int
+defaultStepsPerFrame = 24
 
 -- | INVARIANT: 'simTrails' and 'simStyles' are index-aligned with
 --   @bodies simWorld@. This holds because 'Physics.step' never adds,
@@ -39,6 +47,7 @@ data SimState = SimState
   , simSoftening  :: !Double     -- softening length passed to Physics.step
   , simPaused     :: !Bool       -- when True, advanceSim is a no-op
   , simViewCentre :: !Vec2       -- centre of the viewport
+  , stepsPerFrame :: !Int        -- physics stepsPerFrame 
   } deriving (Eq, Show)
 
 -- | Build the initial simulation state from a parsed scenario. Each body's
@@ -56,6 +65,7 @@ initSim sc = SimState
   , simSoftening  = scenarioSoftening sc
   , simPaused     = False
   , simViewCentre = zero
+  , stepsPerFrame = defaultStepsPerFrame
   }
   where
     specs = scenarioSpecs sc
@@ -63,12 +73,12 @@ initSim sc = SimState
 
 -- | Advance the simulation by @n@ physics steps, then record one trail
 --   point per body. A no-op while paused, so physics and trails freeze.
-advanceSim :: Int -> SimState -> SimState
-advanceSim n s
+advanceSim :: SimState -> SimState
+advanceSim s
   | simPaused s = s
   | otherwise   =
       let world'  = iterate (step (simSoftening s) (simG s) (simDt s))
-                            (simWorld s) !! n
+                            (simWorld s) !! stepsPerFrame s
           trails' = zipWith push (map bodyPos (bodies world')) (simTrails s)
       in s { simWorld = world', simTrails = trails' }
 
@@ -101,3 +111,17 @@ panBy by s =
 -- | Restore the scenario's pan to origin.
 resetPan :: SimState -> SimState
 resetPan s = s { simViewCentre = zero }
+
+speedUpBy :: Double -> SimState -> SimState
+speedUpBy factor s =
+  let before   = stepsPerFrame s
+      lo       = 1
+      hi       = defaultStepsPerFrame * 10
+      naive    = floor (factor * fromIntegral before)
+      nudge    = if factor > 1 then 1 else -1
+      adjusted = if naive == before then before + nudge else naive
+  in s { stepsPerFrame = max lo (min hi adjusted) }
+
+-- | Restore the scenario's speed to default.
+resetSpeed :: SimState -> SimState
+resetSpeed s = s { stepsPerFrame = defaultStepsPerFrame }

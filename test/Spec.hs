@@ -143,18 +143,18 @@ main = hspec $ do
       length (simStyles s) `shouldBe` 2
     it "advanceSim records exactly one trail point per body per call" $ do
       let s  = initSim scn
-          s' = advanceSim 5 s
+          s' = advanceSim s
       map (length . trailPoints) (simTrails s') `shouldBe` [2, 2]
     it "advanceSim moves the bodies" $ do
       let s  = initSim scn
-          s' = advanceSim 5 s
+          s' = advanceSim s
       bodies (simWorld s') `shouldNotBe` bodies (simWorld s)
     it "advanceSim is a no-op while paused" $ do
       let s = togglePause (initSim scn)
-      advanceSim 5 s `shouldBe` s
+      advanceSim s `shouldBe` s
     it "caps trail length at trailLength" $ do
       let s  = initSim scn
-          s' = iterate (advanceSim 1) s !! (trailLength + 10)
+          s' = iterate advanceSim s !! (trailLength + 10)
       maximum (map (length . trailPoints) (simTrails s')) `shouldBe` trailLength
     it "togglePause flips the paused flag" $
       simPaused (togglePause (initSim scn)) `shouldBe` True
@@ -185,6 +185,28 @@ main = hspec $ do
     it "resetPan restores the view centre to zero" $ do
       let s = resetPan (panBy (Vec2 1 0) (initSim scn))
       simViewCentre s `shouldBe` zero
+    it "speedUpBy increases stepsPerFrame when speeding up" $
+      stepsPerFrame (speedUpBy 1.25 (initSim scn))
+        `shouldBe` floor (1.25 * fromIntegral defaultStepsPerFrame :: Double)
+    it "speedUpBy decreases stepsPerFrame when speeding down" $
+      stepsPerFrame (speedUpBy 0.75 (initSim scn))
+        `shouldBe` floor (0.75 * fromIntegral defaultStepsPerFrame :: Double)
+    it "speedUpBy clamps at the upper bound (10x default)" $ do
+      let s = iterate (speedUpBy 1.25) (initSim scn) !! 100
+      stepsPerFrame s `shouldBe` defaultStepsPerFrame * 10
+    it "speedUpBy clamps at the lower bound (0)" $ do
+      let s = iterate (speedUpBy 0.75) (initSim scn) !! 100
+      stepsPerFrame s `shouldBe` 0
+    it "speedUpBy always changes stepsPerFrame by at least 1, unless already at a clamp bound" $
+      forAll (choose (0, defaultStepsPerFrame * 10)) $ \before ->
+        let base = (initSim scn) { stepsPerFrame = before }
+            hi   = defaultStepsPerFrame * 10
+            up   = stepsPerFrame (speedUpBy 1.25 base)
+            down = stepsPerFrame (speedUpBy 0.75 base)
+        in (up /= before || before == hi) && (down /= before || before == 0)
+    it "resetSpeed restores stepsPerFrame to the default" $ do
+      let s = resetSpeed (speedUpBy 1.25 (speedUpBy 1.25 (initSim scn)))
+      stepsPerFrame s `shouldBe` defaultStepsPerFrame
 
   describe "Style.colourByName" $ do
     it "resolves a stellar (MK class) colour name" $
@@ -255,9 +277,8 @@ instance Arbitrary Vec2 where
     where coord = choose (-1.0e3, 1.0e3)
 
 instance Arbitrary Body where
-  arbitrary = Body
-    <$> pure "b"
-    <*> choose (1.0e3, 1.0e6)   -- positive mass
+  arbitrary = (Body "b"
+    <$> choose (1.0e3, 1.0e6))   -- positive mass
     <*> arbitrary
     <*> arbitrary
 

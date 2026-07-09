@@ -14,26 +14,23 @@ import System.Environment (getArgs)
 import System.Exit (exitFailure)
 
 import Orbital.Scenario (loadScenario)
-import Orbital.Sim (SimState, initSim, advanceSim, togglePause, zoomBy, resetZoom, panBy, resetPan)
+import Orbital.Sim (SimState, initSim, advanceSim, togglePause, zoomBy, resetZoom, panBy, resetPan, speedUpBy, resetSpeed)
 import Orbital.Vec2
 import Orbital.Render (renderSim, windowSize)
-
--- | Physics steps advanced per rendered frame (each uses the scenario's
---   fixed dt; more steps = faster motion without hurting stability).
-stepsPerFrame :: Int
-stepsPerFrame = 24
 
 -- | Spacebar toggles pause; +/- zoom; 0 resets zoom; other events ignored.
 handleEvent :: Event -> SimState -> SimState
 handleEvent (EventKey (SpecialKey KeySpace) Down _ _) = togglePause
 handleEvent (EventKey (Char '+') Down _ _)            = zoomBy 0.8   -- zoom in
-handleEvent (EventKey (Char '=') Down _ _)            = zoomBy 0.8   -- (+ without Shift)
+handleEvent (EventKey (Char '=') Down _ _)            = zoomBy 0.8   -- zoom in, without requiring shift for + key
 handleEvent (EventKey (Char '-') Down _ _)            = zoomBy 1.25  -- zoom out
-handleEvent (EventKey (Char '.') Down _ _)            = resetZoom . resetPan
+handleEvent (EventKey (Char '.') Down _ _)            = resetZoom . resetPan . resetSpeed
 handleEvent (EventKey (SpecialKey KeyLeft) Down _ _)  = panBy (Vec2 30 0)
 handleEvent (EventKey (SpecialKey KeyRight) Down _ _) = panBy (Vec2 (-30) 0)
 handleEvent (EventKey (SpecialKey KeyUp) Down _ _)    = panBy (Vec2 0 (-30))
 handleEvent (EventKey (SpecialKey KeyDown) Down _ _)  = panBy (Vec2 0 30)
+handleEvent (EventKey (Char '[') Down _ _)            = speedUpBy 0.75
+handleEvent (EventKey (Char ']') Down _ _)            = speedUpBy 1.25
 handleEvent _                                         = id
 
 main :: IO ()
@@ -59,4 +56,4 @@ main = do
         handleEvent
         -- gloss passes a variable wall-clock dt; we ignore it and advance a
         -- fixed number of fixed-dt physics steps, for a stable integrator.
-        (\_dt s -> advanceSim stepsPerFrame s)
+        (\_dt s -> advanceSim s)
