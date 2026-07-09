@@ -28,6 +28,8 @@ Pure core, effectful shell:
 - **`+` / `-`** — zoom in / out.
 - **`.`** — reset view to the scenario's default.
 - **arrow keys** — pan the view.
+- **`[` / `]`** — speed up / down.
+- **`t`** — toggle trails on / off
 
 ## Build & run
 

@@ -45,4 +45,5 @@ test-suite orbital-sim-test
                     , QuickCheck
                     , yaml
                     , bytestring
+                    , gloss
     default-language: Haskell2010

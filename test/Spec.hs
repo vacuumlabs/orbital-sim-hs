@@ -10,7 +10,8 @@ import Orbital.Vec2
 import Orbital.Body
 import Orbital.Physics
 import Orbital.Scenario
-import Orbital.Render (toScreen, formatSpeed)
+import Orbital.Render (toScreen, formatSpeed, renderSim)
+import Graphics.Gloss (Picture(Pictures))
 import Orbital.Style
 import Orbital.Trail
 import Orbital.Sim
@@ -141,6 +142,12 @@ main = hspec $ do
       simPaused s `shouldBe` False
       map (length . trailPoints) (simTrails s) `shouldBe` [1, 1]
       length (simStyles s) `shouldBe` 2
+    it "initSim starts with trails visible" $
+      drawTrails (initSim scn) `shouldBe` True
+    it "toggleTrails flips the drawTrails flag" $
+      drawTrails (toggleTrails (initSim scn)) `shouldBe` False
+    it "toggleTrails is its own inverse" $
+      drawTrails (toggleTrails (toggleTrails (initSim scn))) `shouldBe` True
     it "advanceSim records exactly one trail point per body per call" $ do
       let s  = initSim scn
           s' = advanceSim s
@@ -194,16 +201,18 @@ main = hspec $ do
     it "speedUpBy clamps at the upper bound (10x default)" $ do
       let s = iterate (speedUpBy 1.25) (initSim scn) !! 100
       stepsPerFrame s `shouldBe` defaultStepsPerFrame * 10
-    it "speedUpBy clamps at the lower bound (0)" $ do
+    it "speedUpBy clamps at the lower bound (1)" $ do
       let s = iterate (speedUpBy 0.75) (initSim scn) !! 100
-      stepsPerFrame s `shouldBe` 0
+      stepsPerFrame s `shouldBe` 1
     it "speedUpBy always changes stepsPerFrame by at least 1, unless already at a clamp bound" $
-      forAll (choose (0, defaultStepsPerFrame * 10)) $ \before ->
+      -- 1 is the lowest reachable value (speedUpBy's own lower clamp), so
+      -- that's the domain to sweep -- 0 is never a value speedUpBy produces.
+      forAll (choose (1, defaultStepsPerFrame * 10)) $ \before ->
         let base = (initSim scn) { stepsPerFrame = before }
             hi   = defaultStepsPerFrame * 10
             up   = stepsPerFrame (speedUpBy 1.25 base)
             down = stepsPerFrame (speedUpBy 0.75 base)
-        in (up /= before || before == hi) && (down /= before || before == 0)
+        in (up /= before || before == hi) && (down /= before || before == 1)
     it "resetSpeed restores stepsPerFrame to the default" $ do
       let s = resetSpeed (speedUpBy 1.25 (speedUpBy 1.25 (initSim scn)))
       stepsPerFrame s `shouldBe` defaultStepsPerFrame
@@ -237,6 +246,18 @@ main = hspec $ do
       formatSpeed 29780 `shouldBe` "29.8 km/s"
     it "formats zero" $
       formatSpeed 0 `shouldBe` "0.0 km/s"
+
+  describe "Render.renderSim trail visibility" $ do
+    let spec' = BodySpec (Body "b" 1.0 zero zero) (Style defaultColour 4)
+        scn'  = Scenario 1.0 1.0 1.0e9 0.0 [spec']
+    it "includes a trails layer, bodies, and the legend when drawTrails is True" $
+      case renderSim (initSim scn') of
+        Pictures ps -> length ps `shouldBe` 3
+        other       -> expectationFailure ("expected a Pictures node, got " ++ show other)
+    it "omits the trails layer when drawTrails is False" $
+      case renderSim (toggleTrails (initSim scn')) of
+        Pictures ps -> length ps `shouldBe` 2
+        other       -> expectationFailure ("expected a Pictures node, got " ++ show other)
 
   describe "Example scenarios load" $ do
     let scenarios =

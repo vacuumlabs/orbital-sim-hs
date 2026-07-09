@@ -14,6 +14,7 @@ module Orbital.Sim
   , resetPan
   , speedUpBy
   , resetSpeed
+  , toggleTrails
   ) where
 
 import Orbital.Vec2
@@ -48,6 +49,7 @@ data SimState = SimState
   , simPaused     :: !Bool       -- when True, advanceSim is a no-op
   , simViewCentre :: !Vec2       -- centre of the viewport
   , stepsPerFrame :: !Int        -- physics stepsPerFrame 
+  , drawTrails    :: !Bool
   } deriving (Eq, Show)
 
 -- | Build the initial simulation state from a parsed scenario. Each body's
@@ -66,6 +68,7 @@ initSim sc = SimState
   , simPaused     = False
   , simViewCentre = zero
   , stepsPerFrame = defaultStepsPerFrame
+  , drawTrails    = True
   }
   where
     specs = scenarioSpecs sc
@@ -125,3 +128,7 @@ speedUpBy factor s =
 -- | Restore the scenario's speed to default.
 resetSpeed :: SimState -> SimState
 resetSpeed s = s { stepsPerFrame = defaultStepsPerFrame }
+
+-- | Flip the draw trails flag.
+toggleTrails :: SimState -> SimState
+toggleTrails s = s { drawTrails = not (drawTrails s) }

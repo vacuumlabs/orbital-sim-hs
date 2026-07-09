@@ -39,7 +39,7 @@ toGloss (Colour r g b) = makeColor r g b 1
 
 -- | Render the whole scene back-to-front: trails, then bodies, then legend.
 renderSim :: SimState -> Picture
-renderSim s = pictures [trailsPic, bodiesPic, legendPic]
+renderSim s = pictures $ [trailsPic | drawTrails s] ++ [bodiesPic, legendPic]
   where
     vscale = simViewScale s
     centre = simViewCentre s
@@ -83,7 +83,7 @@ renderSim s = pictures [trailsPic, bodiesPic, legendPic]
 
     footer =
       let n         = length bs
-          hintLines = [ "space pause", "+/- zoom", ". reset view", "arrows - pan", "[/] speed up/down" ]
+          hintLines = [ "space pause", "+/- zoom", ". reset view", "arrows - pan", "[ / ] speed up/down", "t toggle trails" ]
           rowY i    = negate (rowGap * fromIntegral (n + i))
           hintPics  = [ translate 0 (rowY i) (color (greyN 0.7) (label line'))
                       | (i, line') <- zip [0 :: Int ..] hintLines ]
