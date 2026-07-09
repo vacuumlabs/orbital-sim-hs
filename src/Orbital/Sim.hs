@@ -15,6 +15,8 @@ module Orbital.Sim
   , speedUpBy
   , resetSpeed
   , toggleTrails
+  , cycleFollowedBody
+  , resetFollowedBody
   ) where
 
 import Orbital.Vec2
@@ -50,6 +52,7 @@ data SimState = SimState
   , simViewCentre :: !Vec2       -- centre of the viewport
   , stepsPerFrame :: !Int        -- physics stepsPerFrame 
   , drawTrails    :: !Bool
+  , simFollow     :: Maybe Int   -- index of followed body
   } deriving (Eq, Show)
 
 -- | Build the initial simulation state from a parsed scenario. Each body's
@@ -69,6 +72,7 @@ initSim sc = SimState
   , simViewCentre = zero
   , stepsPerFrame = defaultStepsPerFrame
   , drawTrails    = True
+  , simFollow     = Nothing
   }
   where
     specs = scenarioSpecs sc
@@ -132,3 +136,15 @@ resetSpeed s = s { stepsPerFrame = defaultStepsPerFrame }
 -- | Flip the draw trails flag.
 toggleTrails :: SimState -> SimState
 toggleTrails s = s { drawTrails = not (drawTrails s) }
+
+-- | Set the scenario's followed body. Rendering will centre the viewport on the followed body.
+cycleFollowedBody :: SimState -> SimState
+cycleFollowedBody s =
+  case simFollow s of
+    Nothing   -> s { simFollow = if bodyCount == 0 then Nothing else Just 0 }
+    Just curr -> s { simFollow = Just ((curr + 1) `mod` bodyCount) }
+  where
+    bodyCount = length . bodies $ simWorld s
+-- | Clear the followed body.
+resetFollowedBody :: SimState -> SimState
+resetFollowedBody s = s { simFollow = Nothing }

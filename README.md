@@ -30,6 +30,7 @@ Pure core, effectful shell:
 - **arrow keys** — pan the view.
 - **`[` / `]`** — speed up / down.
 - **`t`** — toggle trails on / off
+- **`tab`** — cycle which body the view centres on
 
 ## Build & run
 

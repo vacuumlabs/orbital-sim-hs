@@ -8,13 +8,13 @@ module Main where
 
 import Graphics.Gloss (Display(InWindow), black)
 import Graphics.Gloss.Interface.Pure.Game
-  ( play, Event(EventKey), Key(SpecialKey, Char), SpecialKey(KeySpace, KeyLeft, KeyRight, KeyDown, KeyUp)
+  ( play, Event(EventKey), Key(SpecialKey, Char), SpecialKey(KeySpace, KeyLeft, KeyRight, KeyDown, KeyUp, KeyTab)
   , KeyState(Down) )
 import System.Environment (getArgs)
 import System.Exit (exitFailure)
 
 import Orbital.Scenario (loadScenario)
-import Orbital.Sim (SimState, initSim, advanceSim, togglePause, zoomBy, resetZoom, panBy, resetPan, speedUpBy, resetSpeed, toggleTrails)
+import Orbital.Sim (SimState, initSim, advanceSim, togglePause, zoomBy, resetZoom, panBy, resetPan, speedUpBy, resetSpeed, toggleTrails, cycleFollowedBody, resetFollowedBody)
 import Orbital.Vec2
 import Orbital.Render (renderSim, windowSize)
 
@@ -23,7 +23,7 @@ handleEvent (EventKey (SpecialKey KeySpace) Down _ _) = togglePause
 handleEvent (EventKey (Char '+') Down _ _)            = zoomBy 0.8   -- zoom in
 handleEvent (EventKey (Char '=') Down _ _)            = zoomBy 0.8   -- zoom in, without requiring shift for + key
 handleEvent (EventKey (Char '-') Down _ _)            = zoomBy 1.25  -- zoom out
-handleEvent (EventKey (Char '.') Down _ _)            = resetZoom . resetPan . resetSpeed
+handleEvent (EventKey (Char '.') Down _ _)            = resetZoom . resetPan . resetSpeed . resetFollowedBody 
 handleEvent (EventKey (SpecialKey KeyLeft) Down _ _)  = panBy (Vec2 30 0)
 handleEvent (EventKey (SpecialKey KeyRight) Down _ _) = panBy (Vec2 (-30) 0)
 handleEvent (EventKey (SpecialKey KeyUp) Down _ _)    = panBy (Vec2 0 (-30))
@@ -31,6 +31,7 @@ handleEvent (EventKey (SpecialKey KeyDown) Down _ _)  = panBy (Vec2 0 30)
 handleEvent (EventKey (Char '[') Down _ _)            = speedUpBy 0.75
 handleEvent (EventKey (Char ']') Down _ _)            = speedUpBy 1.25
 handleEvent (EventKey (Char 't') Down _ _)            = toggleTrails
+handleEvent (EventKey (SpecialKey KeyTab) Down _ _)   = cycleFollowedBody
 handleEvent _                                         = id
 
 main :: IO ()

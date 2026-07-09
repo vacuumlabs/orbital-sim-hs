@@ -11,7 +11,7 @@ import Orbital.Body
 import Orbital.Physics
 import Orbital.Scenario
 import Orbital.Render (toScreen, formatSpeed, renderSim)
-import Graphics.Gloss (Picture(Pictures))
+import Graphics.Gloss (Picture(Pictures, Translate))
 import Orbital.Style
 import Orbital.Trail
 import Orbital.Sim
@@ -148,6 +148,19 @@ main = hspec $ do
       drawTrails (toggleTrails (initSim scn)) `shouldBe` False
     it "toggleTrails is its own inverse" $
       drawTrails (toggleTrails (toggleTrails (initSim scn))) `shouldBe` True
+    it "cycleFollowedBody starts following the first body when nothing is followed" $
+      simFollow (cycleFollowedBody (initSim scn)) `shouldBe` Just 0
+    it "cycleFollowedBody advances to the next body" $
+      simFollow (cycleFollowedBody (cycleFollowedBody (initSim scn))) `shouldBe` Just 1
+    it "cycleFollowedBody wraps back to the first body after the last" $
+      -- scn has 2 bodies: Nothing -> Just 0 -> Just 1 -> Just 0 (wraps)
+      simFollow (cycleFollowedBody (cycleFollowedBody (cycleFollowedBody (initSim scn))))
+        `shouldBe` Just 0
+    it "cycleFollowedBody stays Nothing when there are no bodies" $ do
+      let empty = (initSim scn) { simWorld = World [] }
+      simFollow (cycleFollowedBody empty) `shouldBe` Nothing
+    it "resetFollowedBody clears the followed body" $
+      simFollow (resetFollowedBody (cycleFollowedBody (initSim scn))) `shouldBe` Nothing
     it "advanceSim records exactly one trail point per body per call" $ do
       let s  = initSim scn
           s' = advanceSim s
@@ -258,6 +271,22 @@ main = hspec $ do
       case renderSim (toggleTrails (initSim scn')) of
         Pictures ps -> length ps `shouldBe` 2
         other       -> expectationFailure ("expected a Pictures node, got " ++ show other)
+
+  describe "Render.renderSim follow-body centring" $ do
+    let specA = BodySpec (Body "A" 1.0 (Vec2 100 200) zero) (Style defaultColour 4)
+        specB = BodySpec (Body "B" 1.0 (Vec2 (-50) 30) zero) (Style defaultColour 4)
+        scnF  = Scenario 1.0 1.0 1.0e9 0.0 [specA, specB]
+        -- Hide trails so renderSim's top-level Pictures list has a fixed,
+        -- predictable shape: [bodiesPic, legendPic].
+        firstBodyOffset s = case renderSim (toggleTrails s) of
+          Pictures (Pictures (Translate px py _ : _) : _) -> (px, py)
+          other -> error ("unexpected picture shape: " ++ show other)
+    it "centres the view exactly on the followed body" $
+      -- Following body A means A's own screen position must be (0,0),
+      -- since toScreen subtracts the view centre before scaling.
+      firstBodyOffset (cycleFollowedBody (initSim scnF)) `shouldBe` (0.0, 0.0)
+    it "does not centre on a body when nothing is followed" $
+      firstBodyOffset (initSim scnF) `shouldNotBe` (0.0, 0.0)
 
   describe "Example scenarios load" $ do
     let scenarios =

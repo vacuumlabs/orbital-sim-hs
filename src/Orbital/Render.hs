@@ -42,8 +42,10 @@ renderSim :: SimState -> Picture
 renderSim s = pictures $ [trailsPic | drawTrails s] ++ [bodiesPic, legendPic]
   where
     vscale = simViewScale s
-    centre = simViewCentre s
     bs     = bodies (simWorld s)
+    centre = case simFollow s of
+      Nothing -> simViewCentre s
+      Just b -> bodyPos (bs !! b)
     styles = simStyles s
     trails = simTrails s
 
@@ -83,7 +85,7 @@ renderSim s = pictures $ [trailsPic | drawTrails s] ++ [bodiesPic, legendPic]
 
     footer =
       let n         = length bs
-          hintLines = [ "space pause", "+/- zoom", ". reset view", "arrows - pan", "[ / ] speed up/down", "t toggle trails" ]
+          hintLines = [ "space pause", "+/- zoom", ". reset view", "arrows - pan", "[ / ] speed up/down", "t toggle trails", "tab - cycle followed body"]
           rowY i    = negate (rowGap * fromIntegral (n + i))
           hintPics  = [ translate 0 (rowY i) (color (greyN 0.7) (label line'))
                       | (i, line') <- zip [0 :: Int ..] hintLines ]
