@@ -1,10 +1,4 @@
 # The full solar system: the Sun, all eight planets, and the major moons.
-#
-# Scale note: the default view (1e9 m/px) frames the INNER system. The gas
-# giants sit far off-screen at this scale and moon–planet gaps are sub-pixel,
-# so use the zoom controls: '-' a dozen times to take in the outer planets,
-# '+' to close in on a planet and separate its moons. ('0' resets.)
-#
 # Each moon's position is its planet's position plus the moon's orbital
 # radius (placed on the far side along +x), and its velocity is the planet's
 # velocity plus the moon's orbital speed (so it orbits prograde). Triton

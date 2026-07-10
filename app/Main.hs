@@ -23,7 +23,7 @@ handleEvent (EventKey (SpecialKey KeySpace) Down _ _) = togglePause
 handleEvent (EventKey (Char '+') Down _ _)            = zoomBy 0.8   -- zoom in
 handleEvent (EventKey (Char '=') Down _ _)            = zoomBy 0.8   -- zoom in, without requiring shift for + key
 handleEvent (EventKey (Char '-') Down _ _)            = zoomBy 1.25  -- zoom out
-handleEvent (EventKey (Char '.') Down _ _)            = resetZoom . resetPan . resetSpeed . resetFollowedBody 
+handleEvent (EventKey (Char '.') Down _ _)            = resetZoom . resetPan . resetSpeed . resetFollowedBody
 handleEvent (EventKey (SpecialKey KeyLeft) Down _ _)  = panBy (Vec2 30 0)
 handleEvent (EventKey (SpecialKey KeyRight) Down _ _) = panBy (Vec2 (-30) 0)
 handleEvent (EventKey (SpecialKey KeyUp) Down _ _)    = panBy (Vec2 0 (-30))

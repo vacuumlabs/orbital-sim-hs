@@ -3,3 +3,5 @@ dist-newstyle/
 *.o
 .ghc.environment.*
 .superpowers/
+
+TASKS.md
