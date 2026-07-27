@@ -8,6 +8,7 @@ module Orbital.Render
   , windowSize
   ) where
 
+import Data.List (find)
 import Graphics.Gloss
 import Text.Printf (printf)
 
@@ -43,17 +44,21 @@ renderSim s = pictures $ [trailsPic | drawTrails s] ++ [bodiesPic, legendPic]
   where
     vscale = simViewScale s
     bs     = bodies (simWorld s)
+    -- simFollow is a stable bodyId (not a list index), so look the body up by
+    -- id; if it no longer exists, fall back to the manual view centre.
     centre = case simFollow s of
-      Nothing -> simViewCentre s
-      Just b -> bodyPos (bs !! b)
+      Nothing  -> simViewCentre s
+      Just fid -> maybe (simViewCentre s) bodyPos
+                        (find ((== fid) . bodyId) bs)
     styles = simStyles s
     trails = simTrails s
 
-    -- Trails: a line through each body's past positions, in its colour.
-    trailsPic = pictures
-      [ color (toGloss (styleColour st))
-              (line (map (toScreen vscale centre) (trailPoints tr)))
-      | (st, tr) <- zip styles trails ]
+    -- Trails: a line through each body's past positions, in its colour. Ghost
+    -- trails (merged-away bodies, fading out) are drawn the same way.
+    drawTrail (st, tr) =
+      color (toGloss (styleColour st))
+            (line (map (toScreen vscale centre) (trailPoints tr)))
+    trailsPic = pictures (map drawTrail (zip styles trails ++ simGhostTrails s))
 
     -- Bodies: a filled disc of the body's radius and colour.
     bodiesPic = pictures

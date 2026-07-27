@@ -47,13 +47,20 @@ instance FromJSON Vec2 where
 
 -- | Decode a body object into its physics fields and its display fields.
 --   @colour@ is optional (defaults to white); an unrecognised colour name
---   is a decode error. @radius@ is optional (defaults to 'defaultRadius').
+--   is a decode error. @radius@ (display, screen pixels) is optional and
+--   defaults to 'defaultRadius'. @bodyRadius@ (physical, metres — used for
+--   collision detection) is optional and defaults to a mass-derived estimate.
+--
+--   The physics 'bodyId' is a placeholder here (0); 'Orbital.Sim.initSim'
+--   assigns the real, stable ids once the whole body list is known.
 instance FromJSON BodySpec where
   parseJSON = withObject "Body" $ \o -> do
-    body   <- Body <$> o .:  "name"
-                   <*> o .:  "mass"
-                   <*> o .:  "position"
-                   <*> o .:  "velocity"
+    name     <- o .:  "name"
+    mass     <- o .:  "mass"
+    position <- o .:  "position"
+    velocity <- o .:  "velocity"
+    physRad  <- o .:? "bodyRadius" .!= radiusFromMass mass
+    let body = Body 0 name mass physRad position velocity
     cName  <- o .:? "colour"
     colour <- case cName of
                 Nothing -> pure defaultColour

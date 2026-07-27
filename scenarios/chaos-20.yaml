@@ -1,0 +1,152 @@
+# Twenty-body chaos. A rotating, jittered cluster of unequal masses that
+# shears under mutual gravity, so bodies cross paths and collide at odd
+# angles and times — mergers cascade until a few dominant bodies remain.
+#
+# softening > 0 keeps the many close encounters numerically tame (it caps
+# gravity at short range so a near-miss can't blow up). Display radius is
+# kept aligned with the physical one: radius (px) = bodyRadius / metresPerPixel.
+gravity: 6.674e-11
+timestep: 3600
+metresPerPixel: 1.0e9
+softening: 1.0e10
+bodies:
+  - name: B01
+    mass: 2.168e+29
+    position: [3.7360e+10, 2.4027e+09]
+    velocity: [-1.7005e+03, 2.3912e+03]
+    bodyRadius: 9.000e+09
+    colour: star-o
+    radius: 9
+  - name: B02
+    mass: 1.019e+29
+    position: [-5.8260e+10, 4.6509e+10]
+    velocity: [-5.3604e+03, 6.1089e+02]
+    bodyRadius: 8.000e+09
+    colour: star-b
+    radius: 8
+  - name: B03
+    mass: 2.033e+29
+    position: [-2.3865e+10, -1.1597e+11]
+    velocity: [1.0426e+04, -1.3905e+03]
+    bodyRadius: 9.000e+09
+    colour: star-a
+    radius: 9
+  - name: B04
+    mass: 2.055e+29
+    position: [6.7213e+10, 7.6556e+10]
+    velocity: [-3.5740e+03, 8.1248e+03]
+    bodyRadius: 9.000e+09
+    colour: star-f
+    radius: 9
+  - name: B05
+    mass: 2.722e+29
+    position: [-1.4674e+11, -2.4834e+10]
+    velocity: [-4.0469e+03, -1.5359e+04]
+    bodyRadius: 1.000e+10
+    colour: star-g
+    radius: 10
+  - name: B06
+    mass: 2.738e+29
+    position: [1.3478e+11, -5.4404e+10]
+    velocity: [9.0856e+03, 1.4782e+04]
+    bodyRadius: 1.000e+10
+    colour: star-k
+    radius: 10
+  - name: B07
+    mass: 2.877e+29
+    position: [-9.5113e+10, 1.3436e+11]
+    velocity: [-4.2875e+03, -8.1613e+03]
+    bodyRadius: 1.000e+10
+    colour: star-m
+    radius: 10
+  - name: B08
+    mass: 2.892e+29
+    position: [-8.5602e+10, -1.6954e+11]
+    velocity: [1.7046e+04, -6.2069e+03]
+    bodyRadius: 1.000e+10
+    colour: red
+    radius: 10
+  - name: B09
+    mass: 7.795e+28
+    position: [1.6453e+11, 4.9211e+10]
+    velocity: [-7.1185e+03, 9.1143e+03]
+    bodyRadius: 8.000e+09
+    colour: orange
+    radius: 8
+  - name: B10
+    mass: 2.256e+29
+    position: [-1.7978e+11, 6.5737e+10]
+    velocity: [3.7648e+02, -1.2718e+04]
+    bodyRadius: 1.000e+10
+    colour: yellow
+    radius: 10
+  - name: B11
+    mass: 2.822e+29
+    position: [1.0059e+11, -2.0147e+11]
+    velocity: [1.0925e+04, 1.1275e+04]
+    bodyRadius: 1.000e+10
+    colour: green
+    radius: 10
+  - name: B12
+    mass: 2.841e+29
+    position: [7.3588e+10, 1.8728e+11]
+    velocity: [-1.8872e+04, 5.6286e+03]
+    bodyRadius: 1.000e+10
+    colour: cyan
+    radius: 10
+  - name: B13
+    mass: 2.280e+29
+    position: [-1.9492e+11, -9.7132e+10]
+    velocity: [2.4265e+03, -1.2380e+04]
+    bodyRadius: 1.000e+10
+    colour: blue
+    radius: 10
+  - name: B14
+    mass: 2.725e+29
+    position: [2.1888e+11, -6.6554e+10]
+    velocity: [3.0010e+02, 1.8329e+04]
+    bodyRadius: 1.000e+10
+    colour: violet
+    radius: 10
+  - name: B15
+    mass: 2.167e+29
+    position: [-1.5212e+11, 1.8899e+11]
+    velocity: [-1.3143e+04, -8.0207e+03]
+    bodyRadius: 9.000e+09
+    colour: magenta
+    radius: 9
+  - name: B16
+    mass: 2.320e+29
+    position: [-1.0754e+10, -2.4736e+11]
+    velocity: [1.2044e+04, 3.6348e+03]
+    bodyRadius: 1.000e+10
+    colour: grey
+    radius: 10
+  - name: B17
+    mass: 9.548e+28
+    position: [2.1516e+11, 8.9876e+10]
+    velocity: [-9.5361e+03, 1.8173e+04]
+    bodyRadius: 8.000e+09
+    colour: brown
+    radius: 8
+  - name: B18
+    mass: 1.681e+29
+    position: [-2.8076e+11, 3.9237e+10]
+    velocity: [-6.9288e+03, -2.4302e+04]
+    bodyRadius: 9.000e+09
+    colour: star-o
+    radius: 9
+  - name: B19
+    mass: 1.467e+29
+    position: [2.3882e+11, -1.4548e+11]
+    velocity: [1.5186e+04, 1.4562e+04]
+    bodyRadius: 9.000e+09
+    colour: star-b
+    radius: 9
+  - name: B20
+    mass: 2.333e+29
+    position: [-2.3008e+10, 2.4258e+11]
+    velocity: [-1.5161e+04, -5.9079e+03]
+    bodyRadius: 1.000e+10
+    colour: star-a
+    radius: 10

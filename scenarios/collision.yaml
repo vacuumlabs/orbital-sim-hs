@@ -1,0 +1,35 @@
+# A head-on collision demo. Two bodies are aimed straight at each other with
+# large physical radii (bodyRadius, in metres) so their surfaces touch and they
+# merge into one body — mass and momentum conserved, colour blended by mass, the
+# heavier body's trail carried through. A third, distant body sails past
+# untouched, showing that only the colliding pair merges.
+#
+# bodyRadius is the PHYSICAL radius (metres) used for collision detection; it is
+# separate from radius, the on-screen display size (pixels). Keep them in step
+# so the picture doesn't lie: radius (px) = bodyRadius (m) / metresPerPixel, so
+# a body merges exactly when its drawn disc touches another's.
+gravity: 6.674e-11
+timestep: 3600
+metresPerPixel: 1.0e9
+bodies:
+  - name: Blue
+    mass: 3.0e29
+    position: [-1.5e11, 0.0]
+    velocity: [12000.0, 0.0]
+    bodyRadius: 1.2e10    # / 1.0e9 = 12 px
+    colour: blue
+    radius: 12
+  - name: Red
+    mass: 1.0e29
+    position: [1.5e11, 0.0]
+    velocity: [-18000.0, 0.0]
+    bodyRadius: 1.2e10    # / 1.0e9 = 12 px
+    colour: red
+    radius: 12
+  - name: Bystander
+    mass: 5.0e28
+    position: [0.0, 2.2e11]
+    velocity: [8000.0, 0.0]
+    bodyRadius: 4.0e9     # / 1.0e9 = 4 px
+    colour: green
+    radius: 4

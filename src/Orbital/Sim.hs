@@ -19,10 +19,13 @@ module Orbital.Sim
   , resetFollowedBody
   ) where
 
+import Data.Maybe (mapMaybe)
+
 import Orbital.Vec2
 import Orbital.Body
 import Orbital.Physics (step)
-import Orbital.Style (Style)
+import Orbital.Collision (resolveCollisions)
+import Orbital.Style (Style(..), Colour(..))
 import Orbital.Trail
 import Orbital.Scenario
 
@@ -36,23 +39,26 @@ defaultStepsPerFrame :: Int
 defaultStepsPerFrame = 24
 
 -- | INVARIANT: 'simTrails' and 'simStyles' are index-aligned with
---   @bodies simWorld@. This holds because 'Physics.step' never adds,
---   removes, or reorders bodies — it maps over them with 'zipWith', so the
---   list keeps the same length and order forever.
+--   @bodies simWorld@. A merge removes bodies, so 'advanceSim' rebuilds all
+--   three lists together from the surviving clusters to keep them aligned.
+--
+--   Since a body's list position is not stable across merges, 'simFollow' holds
+--   a 'bodyId' rather than an index, so a followed body survives a merge.
 data SimState = SimState
-  { simWorld      :: !World
-  , simTrails     :: ![Trail]    -- index-aligned with bodies simWorld
-  , simStyles     :: ![Style]    -- index-aligned; static
-  , simG          :: !Double
-  , simDt         :: !Double
-  , simViewScale  :: !Double     -- metres per pixel (live; changed by zoom)
-  , simBaseScale  :: !Double     -- the scenario's original metresPerPixel (for reset)
-  , simSoftening  :: !Double     -- softening length passed to Physics.step
-  , simPaused     :: !Bool       -- when True, advanceSim is a no-op
-  , simViewCentre :: !Vec2       -- centre of the viewport
-  , stepsPerFrame :: !Int        -- physics stepsPerFrame 
-  , drawTrails    :: !Bool
-  , simFollow     :: Maybe Int   -- index of followed body
+  { simWorld       :: !World
+  , simTrails      :: ![Trail]    -- index-aligned with bodies simWorld
+  , simGhostTrails :: ![(Style, Trail)]  -- trails of merged-away bodies, fading
+  , simStyles      :: ![Style]    -- index-aligned with bodies simWorld
+  , simG           :: !Double
+  , simDt          :: !Double
+  , simViewScale   :: !Double     -- metres per pixel (live; changed by zoom)
+  , simBaseScale   :: !Double     -- the scenario's original metresPerPixel (for reset)
+  , simSoftening   :: !Double     -- softening length passed to Physics.step
+  , simPaused      :: !Bool       -- when True, advanceSim is a no-op
+  , simViewCentre  :: !Vec2       -- centre of the viewport
+  , stepsPerFrame  :: !Int        -- physics stepsPerFrame
+  , drawTrails     :: !Bool
+  , simFollow      :: Maybe Int   -- bodyId of the followed body (survives merges)
   } deriving (Eq, Show)
 
 -- | Build the initial simulation state from a parsed scenario. Each body's
@@ -60,34 +66,107 @@ data SimState = SimState
 --   Starts unpaused.
 initSim :: Scenario -> SimState
 initSim sc = SimState
-  { simWorld      = World bs
-  , simTrails     = [ push (bodyPos b) (emptyTrail trailLength) | b <- bs ]
-  , simStyles     = map specStyle specs
-  , simG          = scenarioG sc
-  , simDt         = scenarioDt sc
-  , simViewScale  = scenarioViewScale sc
-  , simBaseScale  = scenarioViewScale sc
-  , simSoftening  = scenarioSoftening sc
-  , simPaused     = False
-  , simViewCentre = zero
-  , stepsPerFrame = defaultStepsPerFrame
-  , drawTrails    = True
-  , simFollow     = Nothing
+  { simWorld       = World bs
+  , simTrails      = [ push (bodyPos b) (emptyTrail trailLength) | b <- bs ]
+  , simGhostTrails = []
+  , simStyles      = map specStyle specs
+  , simG           = scenarioG sc
+  , simDt          = scenarioDt sc
+  , simViewScale   = scenarioViewScale sc
+  , simBaseScale   = scenarioViewScale sc
+  , simSoftening   = scenarioSoftening sc
+  , simPaused      = False
+  , simViewCentre  = zero
+  , stepsPerFrame  = defaultStepsPerFrame
+  , drawTrails     = True
+  , simFollow      = Nothing
   }
   where
     specs = scenarioSpecs sc
-    bs    = map specBody specs
+    -- Give each body a stable id; from here on the id, not the list index,
+    -- identifies a body across merges.
+    bs    = zipWith (\i b -> b { bodyId = i }) [0 ..] (map specBody specs)
 
--- | Advance the simulation by @n@ physics steps, then record one trail
---   point per body. A no-op while paused, so physics and trails freeze.
+-- | Advance the physics by 'stepsPerFrame' steps, then resolve collisions and
+--   record a trail point per surviving body. A no-op while paused.
 advanceSim :: SimState -> SimState
 advanceSim s
   | simPaused s = s
   | otherwise   =
-      let world'  = iterate (step (simSoftening s) (simG s) (simDt s))
-                            (simWorld s) !! stepsPerFrame s
-          trails' = zipWith push (map bodyPos (bodies world')) (simTrails s)
-      in s { simWorld = world', simTrails = trails' }
+      let world' = iterate (step (simSoftening s) (simG s) (simDt s))
+                           (simWorld s) !! stepsPerFrame s
+      in mergeColliding world' s
+
+-- | Merge colliding bodies and rebuild the aligned presentation lists from the
+--   surviving clusters. Each survivor keeps the trail of the member it carries
+--   on from (the heaviest — with the merged position pushed on) and a
+--   mass-weighted blend of the cluster's colours; every absorbed member's trail
+--   lives on as a fading ghost; and the followed id is remapped to whichever
+--   survivor absorbed it. With no collisions every cluster is a singleton, so
+--   this just pushes one trail point per body and ages any lingering ghosts.
+mergeColliding :: World -> SimState -> SimState
+mergeColliding world' s =
+  s { simWorld       = World (map fst resolved)
+    , simTrails      = trails'
+    , simGhostTrails = ghosts'
+    , simStyles      = styles'
+    , simFollow      = follow'
+    }
+  where
+    oldBodies = bodies world'
+    resolved  = resolveCollisions oldBodies      -- [(survivor, memberIndices)]
+
+    -- The member the survivor carries on from: its trail continues and it is
+    -- kept out of the ghosts. Collision already chose the survivor (its bodyId
+    -- is that member's), so we read that decision back by matching the id rather
+    -- than recomputing "heaviest" here — the choice lives in one place.
+    keptIndex survivor members =
+      case [ m | m <- members, bodyId (oldBodies !! m) == bodyId survivor ] of
+        (m : _) -> m
+        []      -> error "mergeColliding: survivor absent from its own cluster"
+
+    trails' =
+      [ push (bodyPos b) (simTrails s !! keptIndex b members)
+      | (b, members) <- resolved ]
+
+    -- Each absorbed member's trail becomes a ghost that no longer grows;
+    -- existing ghosts fade one point per frame and drop once empty.
+    newGhosts =
+      [ (simStyles s !! m, simTrails s !! m)
+      | (b, members) <- resolved
+      , let kept = keptIndex b members
+      , m <- members
+      , m /= kept ]
+    ghosts' = newGhosts ++ mapMaybe age (simGhostTrails s)
+    age (st, tr) = let tr' = fade tr
+                   in if null (trailPoints tr') then Nothing else Just (st, tr')
+
+    styles' =
+      [ blendStyles [ (bodyMass (oldBodies !! m), simStyles s !! m) | m <- members ]
+      | (_, members) <- resolved ]
+
+    -- Map each original body's id to its survivor's id, so a followed body that
+    -- was absorbed transfers to its survivor instead of dangling.
+    remap   = [ (bodyId (oldBodies !! m), bodyId b)
+              | (b, members) <- resolved, m <- members ]
+    follow' = simFollow s >>= (`lookup` remap)
+
+-- | Mass-weighted blend of the styles of a merged cluster. A singleton is
+--   returned verbatim (so an ordinary, non-colliding body keeps its exact
+--   style); otherwise colours are averaged by mass and the display radius is
+--   combined volume-additively, mirroring the physical radius merge.
+blendStyles :: [(Double, Style)] -> Style
+blendStyles [(_, st)] = st
+blendStyles weighted  = Style blended radius
+  where
+    total = sum (map fst weighted)
+    channel sel = realToFrac
+      (sum [ w * realToFrac (sel c) | (w, Style c _) <- weighted ] / total)
+    redOf   (Colour r _ _) = r
+    greenOf (Colour _ g _) = g
+    blueOf  (Colour _ _ b) = b
+    blended = Colour (channel redOf) (channel greenOf) (channel blueOf)
+    radius  = (sum [ styleRadius st ** 3 | (_, st) <- weighted ]) ** (1 / 3)
 
 -- | Flip the paused flag.
 togglePause :: SimState -> SimState
@@ -137,14 +216,20 @@ resetSpeed s = s { stepsPerFrame = defaultStepsPerFrame }
 toggleTrails :: SimState -> SimState
 toggleTrails s = s { drawTrails = not (drawTrails s) }
 
--- | Set the scenario's followed body. Rendering will centre the viewport on the followed body.
+-- | Advance the followed body to the next one, by id. Rendering centres the
+--   viewport on the followed body. Cycling over the live id list (rather than a
+--   modular index) keeps working after merges have removed ids from the middle.
 cycleFollowedBody :: SimState -> SimState
-cycleFollowedBody s =
-  case simFollow s of
-    Nothing   -> s { simFollow = if bodyCount == 0 then Nothing else Just 0 }
-    Just curr -> s { simFollow = Just ((curr + 1) `mod` bodyCount) }
+cycleFollowedBody s = s { simFollow = next }
   where
-    bodyCount = length . bodies $ simWorld s
+    ids = map bodyId $ bodies $ simWorld s
+    next = case ids of
+      []      -> Nothing
+      (i0 : _) -> case simFollow s of
+        Nothing  -> Just i0
+        Just fid -> case dropWhile (/= fid) ids of
+          (_ : y : _) -> Just y     -- the id after the current one
+          _           -> Just i0    -- current is last (or gone): wrap round
 -- | Clear the followed body.
 resetFollowedBody :: SimState -> SimState
 resetFollowedBody s = s { simFollow = Nothing }
