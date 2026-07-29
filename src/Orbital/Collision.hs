@@ -13,12 +13,10 @@ module Orbital.Collision
   , mergeCluster
   ) where
 
-import Data.List (maximumBy)
+import Data.Graph (Edge, buildG, components)
+import Data.List (maximumBy, sort)
 import Data.Ord (comparing)
-import Data.IntMap.Strict (IntMap)
-import qualified Data.IntMap.Strict as IntMap
-import Data.IntSet (IntSet)
-import qualified Data.IntSet as IntSet
+import Data.Tree (flatten)
 
 import Orbital.Vec2
 import Orbital.Body
@@ -30,8 +28,12 @@ resolveCollisions :: [Body] -> [(Body, [Int])]
 resolveCollisions bs =
   [ (merge members, members) | members <- clusters ]
   where
-    indexed  = zip [0 :: Int ..] bs
-    clusters = components (length bs) (collidingPairs indexed)
+    -- 'components' treats edges as undirected, so one direction per touching
+    -- pair is enough. It hands back each component as a DFS tree, in preorder;
+    -- the sorts restore this function's contract: members ascending, clusters
+    -- ordered by their smallest member.
+    graph    = buildG (0, length bs - 1) (collidingPairs bs)
+    clusters = sort (map (sort . flatten) (components graph))
 
     merge members = case map (bs !!) members of
       [b]     -> b             -- nothing merged
@@ -39,49 +41,20 @@ resolveCollisions bs =
 
 -- | All unordered index pairs @(i, j)@ whose bodies overlap: the distance
 --   between their centres is below the sum of their physical radii.
-collidingPairs :: [(Int, Body)] -> [(Int, Int)]
-collidingPairs indexed =
+collidingPairs :: [Body] -> [Edge]
+collidingPairs bs =
   [ (i, j)
   | (i, a) <- indexed
   , (j, b) <- indexed
   , i < j
   , touching a b ]
   where
+    indexed = zip [0 :: Int ..] bs
+
     touching a b =
       let d    = bodyPos a .-. bodyPos b
           rsum = bodyRadius a + bodyRadius b
       in (d `dot` d) < rsum * rsum
-
--- | Connected components of @n@ nodes over a list of undirected edges, each as
---   an ascending index list, the components ordered by their smallest member.
-components :: Int -> [(Int, Int)] -> [[Int]]
-components n edges = go 0 IntSet.empty
-  where
-    -- Adjacency, built once; each edge added both ways.
-    adj :: IntMap [Int]
-    adj = IntMap.fromListWith (++)
-            (concatMap (\(a, b) -> [(a, [b]), (b, [a])]) edges)
-
-    neighbours i = IntMap.findWithDefault [] i adj
-
-    -- Seeds ascending, so each component's seed is its minimum (hence the
-    -- ordering). @visited@ skips seeds already absorbed by an earlier component.
-    go :: Int -> IntSet -> [[Int]]
-    go i visited
-      | i >= n                    = []
-      | i `IntSet.member` visited = go (i + 1) visited
-      | otherwise =
-          let comp = flood [i] IntSet.empty
-          in IntSet.toAscList comp : go (i + 1) (IntSet.union visited comp)
-
-    -- Edges never cross components, so flood needs only one set: the component
-    -- it builds doubles as its visited set. DFS over a stack; the pop-time
-    -- guard skips already-seen nodes.
-    flood :: [Int] -> IntSet -> IntSet
-    flood []       comp = comp
-    flood (i : fs) comp
-      | i `IntSet.member` comp = flood fs comp
-      | otherwise              = flood (neighbours i ++ fs) (IntSet.insert i comp)
 
 -- | Fuse a cluster into one body, conserving mass and momentum. The survivor
 --   takes the heaviest member's id and name, and a volume-preserving radius
