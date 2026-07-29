@@ -15,7 +15,7 @@ import Orbital.Vec2
 --
 --   'bodyId' is a stable identity that survives collisions: unlike a body's
 --   position in the list, it is not reused or reordered when bodies merge, so
---   trails, styles, and the followed body can be re-aligned by id afterwards.
+--   trails, styles, and the followed body are all keyed by it.
 --   It is only authoritative once 'Orbital.Sim.initSim' has assigned it;
 --   bodies parsed from a scenario carry a placeholder until then.
 --

@@ -6,6 +6,7 @@ import Test.Hspec
 import Test.QuickCheck
 import Data.Yaml (decodeThrow)
 import qualified Data.ByteString.Char8 as BS
+import qualified Data.IntMap.Strict as IntMap
 import Orbital.Vec2
 import Orbital.Body
 import Orbital.Physics
@@ -63,28 +64,28 @@ main = hspec $ do
     it "sums mass and preserves the centre of mass on a merge" $ do
       let a = Body 0 "A" 2 1 (Vec2 0 0) (Vec2 1 0)
           b = Body 1 "B" 3 1 (Vec2 1 0) (Vec2 0 0)
-          merged = fst (head (resolveCollisions [a, b]))
+          merged = clusterBody (head (resolveCollisions [a, b]))
       bodyMass merged `shouldBe` 5
       bodyPos  merged `shouldSatisfy` (~== Vec2 0.6 0)  -- (2*0 + 3*1) / 5
       bodyVel  merged `shouldSatisfy` (~== Vec2 0.4 0)  -- (2*1 + 3*0) / 5
-    it "reports the original indices that formed each survivor" $ do
+    it "reports the original bodies that formed each survivor" $ do
       let a = Body 0 "A" 2 1 (Vec2 0 0) zero
           b = Body 1 "B" 3 1 (Vec2 1 0) zero
-      map snd (resolveCollisions [a, b]) `shouldBe` [[0, 1]]
+      map memberIds (resolveCollisions [a, b]) `shouldBe` [[0, 1]]
     it "leaves distant bodies untouched" $ do
       let a = Body 0 "A" 1 0.1 (Vec2 0  0) zero
           b = Body 1 "B" 1 0.1 (Vec2 10 0) zero
-      map snd (resolveCollisions [a, b]) `shouldBe` [[0], [1]]
-      map (bodyMass . fst) (resolveCollisions [a, b]) `shouldBe` [1, 1]
+      map memberIds (resolveCollisions [a, b]) `shouldBe` [[0], [1]]
+      map (bodyMass . clusterBody) (resolveCollisions [a, b]) `shouldBe` [1, 1]
     it "fuses a chain A-B-C into a single cluster (connected components)" $ do
       -- A-B and B-C overlap; A-C do not, but transitivity links all three.
       let a = Body 0 "A" 1 1 (Vec2 0   0) zero
           b = Body 1 "B" 1 1 (Vec2 1.5 0) zero
           c = Body 2 "C" 1 1 (Vec2 3   0) zero
           resolved = resolveCollisions [a, b, c]
-      length resolved            `shouldBe` 1
-      snd (head resolved)        `shouldBe` [0, 1, 2]
-      bodyMass (fst (head resolved)) `shouldBe` 3
+      length resolved                       `shouldBe` 1
+      memberIds (head resolved)             `shouldBe` [0, 1, 2]
+      bodyMass (clusterBody (head resolved)) `shouldBe` 3
     it "fuses five bodies in a single step via connected components" $ do
       -- Five bodies in a row, each within a sum-of-radii (2) of its neighbours
       -- (spacing 0.5). The ends don't touch directly, but the chain links them
@@ -92,13 +93,13 @@ main = hspec $ do
       let mk i x = Body i ("b" ++ show i) 1 1 (Vec2 x 0) zero
           five   = [ mk i (fromIntegral i * 0.5) | i <- [0 .. 4] ]
           resolved = resolveCollisions five
-      length resolved                `shouldBe` 1
-      snd (head resolved)            `shouldBe` [0, 1, 2, 3, 4]
-      bodyMass (fst (head resolved)) `shouldBe` 5
+      length resolved                        `shouldBe` 1
+      memberIds (head resolved)              `shouldBe` [0, 1, 2, 3, 4]
+      bodyMass (clusterBody (head resolved)) `shouldBe` 5
     it "gives the survivor the heaviest member's id and name" $ do
       let a = Body 7 "small" 1 1 (Vec2 0 0) zero
           b = Body 9 "BIG"   5 1 (Vec2 1 0) zero
-          merged = fst (head (resolveCollisions [a, b]))
+          merged = clusterBody (head (resolveCollisions [a, b]))
       bodyId   merged `shouldBe` 9
       bodyName merged `shouldBe` "BIG"
     it "conserves total momentum across any merge" $
@@ -191,7 +192,7 @@ main = hspec $ do
     it "initSim starts unpaused with one trail point per body" $ do
       let s = initSim scn
       simPaused s `shouldBe` False
-      map (length . trailPoints) (simTrails s) `shouldBe` [1, 1]
+      map (length . trailPoints) (IntMap.elems (simTrails s)) `shouldBe` [1, 1]
       length (simStyles s) `shouldBe` 2
     it "initSim starts with trails visible" $
       drawTrails (initSim scn) `shouldBe` True
@@ -215,7 +216,7 @@ main = hspec $ do
     it "advanceSim records exactly one trail point per body per call" $ do
       let s  = initSim scn
           s' = advanceSim s
-      map (length . trailPoints) (simTrails s') `shouldBe` [2, 2]
+      map (length . trailPoints) (IntMap.elems (simTrails s')) `shouldBe` [2, 2]
     it "advanceSim moves the bodies" $ do
       let s  = initSim scn
           s' = advanceSim s
@@ -226,7 +227,8 @@ main = hspec $ do
     it "caps trail length at trailLength" $ do
       let s  = initSim scn
           s' = iterate advanceSim s !! (trailLength + 10)
-      maximum (map (length . trailPoints) (simTrails s')) `shouldBe` trailLength
+      maximum (map (length . trailPoints) (IntMap.elems (simTrails s')))
+        `shouldBe` trailLength
     it "togglePause flips the paused flag" $
       simPaused (togglePause (initSim scn)) `shouldBe` True
     it "zoomBy reduces the view scale when zooming in" $
@@ -297,21 +299,27 @@ main = hspec $ do
     it "advanceSim collapses a colliding pair into one body" $ do
       let s' = advanceSim (initSim cscn)
       length (bodies (simWorld s')) `shouldBe` 1
-    it "keeps trails and styles aligned with the merged body list" $ do
-      let s' = advanceSim (initSim cscn)
-      length (simTrails s') `shouldBe` length (bodies (simWorld s'))
-      length (simStyles s') `shouldBe` length (bodies (simWorld s'))
+    it "keeps a trail and a style for exactly the surviving bodies" $ do
+      let s'  = advanceSim (initSim cscn)
+          ids = map bodyId (bodies (simWorld s'))
+      IntMap.keys (simTrails s') `shouldBe` ids
+      IntMap.keys (simStyles s') `shouldBe` ids
     it "conserves total momentum through the merge" $ do
       let s  = initSim cscn
           s' = advanceSim s
       totalMomentum (simWorld s') `shouldBe` totalMomentum (simWorld s)
-    it "keeps a fading ghost trail for an absorbed body, then drops it" $ do
-      -- On the merge frame B's trail becomes a ghost; with only its seeded
-      -- point it fades to nothing on the next frame.
+    it "retires both merged bodies' trails as fading ghosts, then drops them" $ do
+      -- Both trails hold only their seeded point, so they fade to nothing on the
+      -- frame after the merge.
       let s1 = advanceSim (initSim cscn)
           s2 = advanceSim s1
-      length (simGhostTrails s1) `shouldBe` 1
+      length (simGhostTrails s1) `shouldBe` 2
       length (simGhostTrails s2) `shouldBe` 0
+    it "starts a fresh trail for the merged body" $ do
+      -- It inherits no member's trail, so it holds just the point recorded on
+      -- the merge frame.
+      let s1 = advanceSim (initSim cscn)
+      map (length . trailPoints) (IntMap.elems (simTrails s1)) `shouldBe` [1]
     it "remaps a followed body that gets absorbed onto its survivor" $ do
       -- Follow B (id 1), the lighter body; after the merge only A (id 0)
       -- survives, so follow transfers to it rather than dangling.
@@ -416,10 +424,14 @@ prop_momentumConserved w =
       p1 = totalMomentum (step 0 g dt w)             -- (softening, G, dt, world)
   in counterexample (show (p0, p1)) (p0 ~== p1)
 
+-- The ids of the bodies a cluster was formed from.
+memberIds :: Cluster -> [Int]
+memberIds = map bodyId . clusterMembers
+
 -- A perfectly inelastic merge conserves momentum, whatever collides.
 prop_mergeConservesMomentum :: World -> Property
 prop_mergeConservesMomentum w@(World bs) =
-  let survivors = World (map fst (resolveCollisions bs))
+  let survivors = World (map clusterBody (resolveCollisions bs))
       p0 = totalMomentum w
       p1 = totalMomentum survivors
   in counterexample (show (p0, p1)) (p0 ~== p1)

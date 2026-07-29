@@ -4,14 +4,17 @@
 --   Merging works on whole connected clusters, not just pairs, so a pile-up of
 --   several bodies in one frame collapses to a single body at once.
 --
---   This breaks the "bodies are never removed or reordered" invariant that
---   'Orbital.Physics.step' upholds, so 'resolveCollisions' returns, per
---   survivor, the indices of the bodies it absorbed — callers ('Orbital.Sim')
---   use that to realign their parallel data (trails, styles, followed body).
+--   'resolveCollisions' reports each survivor with the bodies it was made from.
 module Orbital.Collision
-  ( resolveCollisions
+  ( Cluster(..)
+  , clusterBody
+  , clusterMembers
+  , resolveCollisions
   , mergeCluster
   ) where
+
+import qualified Data.IntMap.Strict as IntMap
+import qualified Data.IntSet as IntSet
 
 import Data.Graph (Edge, buildG, components)
 import Data.List (maximumBy, sort)
@@ -21,23 +24,39 @@ import Data.Tree (flatten)
 import Orbital.Vec2
 import Orbital.Body
 
--- | Merge every colliding cluster into one body. Each result pairs a surviving
---   body with the ascending original indices that formed it; a body that hit
---   nothing passes through as a singleton @[i]@. Ordered by smallest index.
-resolveCollisions :: [Body] -> [(Body, [Int])]
-resolveCollisions bs =
-  [ (merge members, members) | members <- clusters ]
+-- | What one connected group of bodies became.
+data Cluster
+  = Untouched Body      -- ^ a body that collided with nothing
+  | Fused Body [Body]   -- ^ a merged body and the two or more bodies it replaces
+  deriving (Eq, Show)
+
+-- | The body a cluster leaves in the world.
+clusterBody :: Cluster -> Body
+clusterBody (Untouched b) = b
+clusterBody (Fused b _)   = b
+
+-- | The bodies a cluster was formed from.
+clusterMembers :: Cluster -> [Body]
+clusterMembers (Untouched b) = [b]
+clusterMembers (Fused _ ms)  = ms
+
+-- | Merge every colliding cluster into one body. Clusters are ordered by their
+--   earliest member, members by their original position.
+resolveCollisions :: [Body] -> [Cluster]
+resolveCollisions bs = map cluster clusters
   where
     -- 'components' treats edges as undirected, so one direction per touching
     -- pair is enough. It hands back each component as a DFS tree, in preorder;
     -- the sorts restore this function's contract: members ascending, clusters
     -- ordered by their smallest member.
+    byIndex  = IntMap.fromList (zip [0 ..] bs)
     graph    = buildG (0, length bs - 1) (collidingPairs bs)
     clusters = sort (map (sort . flatten) (components graph))
 
-    merge members = case map (bs !!) members of
-      [b]     -> b             -- nothing merged
-      cluster -> mergeCluster cluster
+    cluster members =
+      case IntMap.elems (byIndex `IntMap.restrictKeys` IntSet.fromList members) of
+        [b] -> Untouched b       -- nothing merged
+        ms  -> Fused (mergeCluster ms) ms
 
 -- | All unordered index pairs @(i, j)@ whose bodies overlap: the distance
 --   between their centres is below the sum of their physical radii.

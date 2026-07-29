@@ -19,12 +19,16 @@ module Orbital.Sim
   , resetFollowedBody
   ) where
 
+import qualified Data.IntMap.Strict as IntMap
+import qualified Data.IntSet as IntSet
+
+import Data.IntMap.Strict (IntMap)
 import Data.Maybe (mapMaybe)
 
 import Orbital.Vec2
 import Orbital.Body
 import Orbital.Physics (step)
-import Orbital.Collision (resolveCollisions)
+import Orbital.Collision (Cluster(..), clusterBody, clusterMembers, resolveCollisions)
 import Orbital.Style (Style(..), Colour(..))
 import Orbital.Trail
 import Orbital.Scenario
@@ -38,17 +42,13 @@ trailLength = 300
 defaultStepsPerFrame :: Int
 defaultStepsPerFrame = 24
 
--- | INVARIANT: 'simTrails' and 'simStyles' are index-aligned with
---   @bodies simWorld@. A merge removes bodies, so 'advanceSim' rebuilds all
---   three lists together from the surviving clusters to keep them aligned.
---
---   Since a body's list position is not stable across merges, 'simFollow' holds
---   a 'bodyId' rather than an index, so a followed body survives a merge.
+-- | Per-body data is keyed by 'bodyId', which stays stable when a merge removes
+--   bodies; a body's position in @bodies simWorld@ does not.
 data SimState = SimState
   { simWorld       :: !World
-  , simTrails      :: ![Trail]    -- index-aligned with bodies simWorld
-  , simGhostTrails :: ![(Style, Trail)]  -- trails of merged-away bodies, fading
-  , simStyles      :: ![Style]    -- index-aligned with bodies simWorld
+  , simTrails      :: !(IntMap Trail)     -- keyed by bodyId
+  , simGhostTrails :: ![(Style, Trail)]   -- trails of merged-away bodies, fading
+  , simStyles      :: !(IntMap Style)     -- keyed by bodyId
   , simG           :: !Double
   , simDt          :: !Double
   , simViewScale   :: !Double     -- metres per pixel (live; changed by zoom)
@@ -67,9 +67,10 @@ data SimState = SimState
 initSim :: Scenario -> SimState
 initSim sc = SimState
   { simWorld       = World bs
-  , simTrails      = [ push (bodyPos b) (emptyTrail trailLength) | b <- bs ]
+  , simTrails      = IntMap.fromList
+      [ (bodyId b, push (bodyPos b) (emptyTrail trailLength)) | b <- bs ]
   , simGhostTrails = []
-  , simStyles      = map specStyle specs
+  , simStyles      = IntMap.fromList (zip (map bodyId bs) (map specStyle specs))
   , simG           = scenarioG sc
   , simDt          = scenarioDt sc
   , simViewScale   = scenarioViewScale sc
@@ -97,67 +98,64 @@ advanceSim s
                            (simWorld s) !! stepsPerFrame s
       in mergeColliding world' s
 
--- | Merge colliding bodies and rebuild the aligned presentation lists from the
---   surviving clusters. Each survivor keeps the trail of the member it carries
---   on from (the heaviest — with the merged position pushed on) and a
---   mass-weighted blend of the cluster's colours; every absorbed member's trail
---   lives on as a fading ghost; and the followed id is remapped to whichever
---   survivor absorbed it. With no collisions every cluster is a singleton, so
---   this just pushes one trail point per body and ages any lingering ghosts.
+-- | Merge colliding bodies and rebuild the per-body data around the survivors.
+--   A merged body starts a fresh trail and wears a mass-weighted blend of its
+--   members' colours; the bodies it replaces retire, their trails fading out as
+--   ghosts in their own colours. Without collisions this just records one trail
+--   point per body and ages any lingering ghosts.
 mergeColliding :: World -> SimState -> SimState
 mergeColliding world' s =
-  s { simWorld       = World (map fst resolved)
+  s { simWorld       = World survivors
     , simTrails      = trails'
     , simGhostTrails = ghosts'
     , simStyles      = styles'
     , simFollow      = follow'
     }
   where
-    oldBodies = bodies world'
-    resolved  = resolveCollisions oldBodies      -- [(survivor, memberIndices)]
+    resolved     = resolveCollisions (bodies world')
+    survivors    = map clusterBody resolved
+    survivingIds = IntSet.fromList (map bodyId survivors)
 
-    -- The member the survivor carries on from: its trail continues and it is
-    -- kept out of the ghosts. Collision already chose the survivor (its bodyId
-    -- is that member's), so we read that decision back by matching the id rather
-    -- than recomputing "heaviest" here — the choice lives in one place.
-    keptIndex survivor members =
-      case [ m | m <- members, bodyId (oldBodies !! m) == bodyId survivor ] of
-        (m : _) -> m
-        []      -> error "mergeColliding: survivor absent from its own cluster"
+    -- A merged body starts a fresh trail; every other body keeps growing its own.
+    trails' = IntMap.intersectionWith push newPos base
+      where
+        newPos = IntMap.fromList [ (bodyId b, bodyPos b) | b <- survivors ]
+        base   = IntMap.fromList [ (bodyId b, emptyTrail trailLength)
+                                 | Fused b _ <- resolved ]
+                   `IntMap.union` IntMap.restrictKeys (simTrails s) survivingIds
 
-    trails' =
-      [ push (bodyPos b) (simTrails s !! keptIndex b members)
-      | (b, members) <- resolved ]
-
-    -- Each absorbed member's trail becomes a ghost that no longer grows;
-    -- existing ghosts fade one point per frame and drop once empty.
-    newGhosts =
-      [ (simStyles s !! m, simTrails s !! m)
-      | (b, members) <- resolved
-      , let kept = keptIndex b members
-      , m <- members
-      , m /= kept ]
+    -- The trail of every merged-away body becomes a ghost, in its own colour.
+    -- Ghosts no longer grow: they fade one point per frame and drop once empty.
+    newGhosts = concat
+      [ IntMap.elems (IntMap.intersectionWith (,)
+                        (IntMap.restrictKeys (simStyles s) ids)
+                        (simTrails s))
+      | Fused _ ms <- resolved
+      , let ids = IntSet.fromList (map bodyId ms) ]
     ghosts' = newGhosts ++ mapMaybe age (simGhostTrails s)
     age (st, tr) = let tr' = fade tr
                    in if null (trailPoints tr') then Nothing else Just (st, tr')
 
-    styles' =
-      [ blendStyles [ (bodyMass (oldBodies !! m), simStyles s !! m) | m <- members ]
-      | (_, members) <- resolved ]
+    -- A merged body wears the blend of its members' styles; others keep theirs.
+    styles' = blends `IntMap.union` IntMap.restrictKeys (simStyles s) survivingIds
+      where
+        blends = IntMap.fromList
+          [ (bodyId b, blendStyles weighted)
+          | Fused b ms <- resolved
+          , let masses   = IntMap.fromList [ (bodyId m, bodyMass m) | m <- ms ]
+                weighted = IntMap.elems (IntMap.intersectionWith (,) masses (simStyles s))
+          , not (null weighted) ]   -- blendStyles needs a non-empty list
 
     -- Map each original body's id to its survivor's id, so a followed body that
     -- was absorbed transfers to its survivor instead of dangling.
-    remap   = [ (bodyId (oldBodies !! m), bodyId b)
-              | (b, members) <- resolved, m <- members ]
+    remap   = [ (bodyId m, bodyId (clusterBody c))
+              | c <- resolved, m <- clusterMembers c ]
     follow' = simFollow s >>= (`lookup` remap)
 
--- | Mass-weighted blend of the styles of a merged cluster. A singleton is
---   returned verbatim (so an ordinary, non-colliding body keeps its exact
---   style); otherwise colours are averaged by mass and the display radius is
---   combined volume-additively, mirroring the physical radius merge.
+-- | Mass-weighted blend of a merged cluster's styles: colours averaged by mass,
+--   display radius combined volume-additively, mirroring the physical radius.
 blendStyles :: [(Double, Style)] -> Style
-blendStyles [(_, st)] = st
-blendStyles weighted  = Style blended radius
+blendStyles weighted = Style blended radius
   where
     total = sum (map fst weighted)
     channel sel = realToFrac

@@ -8,6 +8,8 @@ module Orbital.Render
   , windowSize
   ) where
 
+import qualified Data.IntMap.Strict as IntMap
+
 import Data.List (find)
 import Graphics.Gloss
 import Text.Printf (printf)
@@ -50,22 +52,25 @@ renderSim s = pictures $ [trailsPic | drawTrails s] ++ [bodiesPic, legendPic]
       Nothing  -> simViewCentre s
       Just fid -> maybe (simViewCentre s) bodyPos
                         (find ((== fid) . bodyId) bs)
-    styles = simStyles s
-    trails = simTrails s
+    -- Each body with its style, matched up by id.
+    styled = [ (b, st) | b <- bs, Just st <- [IntMap.lookup (bodyId b) (simStyles s)] ]
 
     -- Trails: a line through each body's past positions, in its colour. Ghost
     -- trails (merged-away bodies, fading out) are drawn the same way.
     drawTrail (st, tr) =
       color (toGloss (styleColour st))
             (line (map (toScreen vscale centre) (trailPoints tr)))
-    trailsPic = pictures (map drawTrail (zip styles trails ++ simGhostTrails s))
+    trailsPic = pictures (map drawTrail (live ++ simGhostTrails s))
+      where
+        live = IntMap.elems
+                 (IntMap.intersectionWith (,) (simStyles s) (simTrails s))
 
     -- Bodies: a filled disc of the body's radius and colour.
     bodiesPic = pictures
       [ let (px, py) = toScreen vscale centre (bodyPos b)
         in translate px py
                      (color (toGloss (styleColour st)) (circleSolid (styleRadius st)))
-      | (b, st) <- zip bs styles ]
+      | (b, st) <- styled ]
 
     -- Legend: fixed in the top-right corner (screen space). One row per
     -- body (swatch + name + speed), then a hint and a PAUSED marker.
@@ -81,7 +86,7 @@ renderSim s = pictures $ [trailsPic | drawTrails s] ++ [bodiesPic, legendPic]
 
     bodyRows =
       [ translate 0 (negate (rowGap * fromIntegral i)) (legendRow b st)
-      | (i, (b, st)) <- zip [0 :: Int ..] (zip bs styles) ]
+      | (i, (b, st)) <- zip [0 :: Int ..] styled ]
 
     legendRow b st = pictures
       [ color (toGloss (styleColour st)) (translate 0 4 (circleSolid 5))   -- swatch

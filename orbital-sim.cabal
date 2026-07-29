@@ -43,6 +43,7 @@ test-suite orbital-sim-test
     main-is:          Spec.hs
     build-depends:    base
                     , orbital-sim
+                    , containers ^>=0.7
                     , hspec
                     , QuickCheck
                     , yaml
