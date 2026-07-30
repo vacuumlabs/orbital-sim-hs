@@ -6,7 +6,9 @@ import Test.Hspec
 import Test.QuickCheck
 import Data.Yaml (decodeThrow)
 import qualified Data.ByteString.Char8 as BS
+import qualified Data.List.NonEmpty as NE
 import qualified Data.Map.Strict as Map
+import Data.List.NonEmpty (NonEmpty(..))
 import Orbital.Vec2
 import Orbital.Body
 import Orbital.Physics
@@ -41,6 +43,11 @@ main = hspec $ do
       totalMomentum (World [a, b]) `shouldBe` Vec2 2 6
     it "has zero momentum for an empty world" $
       totalMomentum (World []) `shouldBe` zero
+    it "derives a radius by inverting the uniform-sphere formula" $
+      -- The mass of a radius-2 sphere at defaultDensity must map back to 2.
+      radiusFromMass (defaultDensity * (4 * pi / 3) * 8) `shouldSatisfy` (~= 2)
+    it "derives a larger radius from a larger mass" $
+      radiusFromMass 2.0e6 `shouldSatisfy` (> radiusFromMass 1.0e6)
 
   describe "Physics.accelerations" $ do
     it "pulls two equal masses toward each other along the x-axis" $ do
@@ -105,6 +112,25 @@ main = hspec $ do
     it "conserves total momentum across any merge" $
       property prop_mergeConservesMomentum
 
+  describe "Collision.mergeCluster" $ do
+    it "sums mass and takes the mass-weighted centre and velocity" $ do
+      let a = (testBody 0 "A") { bodyMass = 2, bodyVel = Vec2 1 0 }
+          b = (testBody 1 "B") { bodyMass = 3, bodyPos = Vec2 1 0 }
+          merged = mergeCluster (a :| [b])
+      bodyMass merged `shouldBe` 5
+      bodyPos  merged `shouldSatisfy` (~== Vec2 0.6 0)  -- (2*0 + 3*1) / 5
+      bodyVel  merged `shouldSatisfy` (~== Vec2 0.4 0)  -- (2*1 + 3*0) / 5
+    it "combines radii volume-preservingly" $ do
+      -- Two unit-radius bodies: r = (1³ + 1³)^(1/3) = 2^(1/3).
+      let a = testBody 0 "A"
+          b = testBody 1 "B"
+      bodyRadius (mergeCluster (a :| [b])) `shouldSatisfy` (~= (2 ** (1 / 3)))
+    it "is the identity on a lone body" $ do
+      -- A power-of-two mass keeps the 1/Σm division exact, so this can assert
+      -- the whole record rather than field-by-field approximations.
+      let a = (testBody 0 "A") { bodyMass = 4, bodyPos = Vec2 3 4 }
+      mergeCluster (a :| []) `shouldBe` a
+
   describe "Scenario decoding" $ do
     it "decodes bodies with colour and radius" $ do
       let yaml = BS.unlines
@@ -124,6 +150,7 @@ main = hspec $ do
             , "    position: [1.496e11, 0.0]"
             , "    velocity: [0.0, 29780.0]"
             , "    colour: blue"
+            , "    bodyRadius: 6.371e6"
             ]
       sc <- decodeThrow yaml :: IO Scenario
       scenarioG sc `shouldBe` 6.674e-11
@@ -135,6 +162,11 @@ main = hspec $ do
       styleRadius (specStyle (head (scenarioSpecs sc))) `shouldBe` 12
       -- Earth omitted radius -> default 4
       styleRadius (specStyle (scenarioSpecs sc !! 1)) `shouldBe` 4
+      -- Earth gave an explicit bodyRadius; the Sun omitted one, so it falls
+      -- back to the mass-derived estimate.
+      bodyRadius (specBody (scenarioSpecs sc !! 1)) `shouldBe` 6.371e6
+      bodyRadius (specBody (head (scenarioSpecs sc)))
+        `shouldBe` radiusFromMass 1.989e30
 
     it "applies defaults for omitted optional fields" $ do
       let yaml = BS.unlines
@@ -309,7 +341,7 @@ main = hspec $ do
     it "conserves total momentum through the merge" $ do
       let s  = initSim cscn
           s' = advanceSim s
-      totalMomentum (simWorld s') `shouldBe` totalMomentum (simWorld s)
+      totalMomentum (simWorld s') `shouldSatisfy` (~== totalMomentum (simWorld s))
     it "retires both merged bodies' trails as fading ghosts, then drops them" $ do
       -- Both trails hold only their seeded point, so they fade to nothing on the
       -- frame after the merge.
@@ -331,6 +363,31 @@ main = hspec $ do
       let s = (initSim cscn) { simFollow = Just (BodyId 0) }
       simFollow (advanceSim s) `shouldBe` Just (BodyId 0)
 
+    -- blendStyles is internal to Sim, so drive it through advanceSim. A 3:1 mass
+    -- ratio makes the weights 0.75 and 0.25 -- both dyadic, so the blended
+    -- channels are exact in Float.
+    let styledSpec c m p = BodySpec
+          ((testBody 0 "b") { bodyMass = m, bodyRadius = 5.0e2, bodyPos = p })
+          (Style c 2)
+        bscn = cscn { scenarioSpecs =
+                        [ styledSpec (Colour 1 0 0) 3.0e3 (Vec2 (-1.0e2) 0)
+                        , styledSpec (Colour 0 0 1) 1.0e3 (Vec2   1.0e2  0) ] }
+    it "blends the merged body's colour by mass" $ do
+      let s' = advanceSim (initSim bscn)
+      map styleColour (Map.elems (simStyles s')) `shouldBe` [Colour 0.75 0 0.25]
+    it "combines the merged body's display radius volume-additively" $ do
+      -- Two 2 px discs: (2³ + 2³)^(1/3) = 16^(1/3), mirroring bodyRadius.
+      let s' = advanceSim (initSim bscn)
+      map styleRadius (Map.elems (simStyles s'))
+        `shouldSatisfy` all (~= (16 ** (1 / 3)))
+    it "leaves an uncollided body's style untouched" $ do
+      -- A third body far away keeps its own colour while the pair blends.
+      let bystander = styledSpec (Colour 0 1 0) 1.0e3 (Vec2 1.0e6 0)
+          s' = advanceSim (initSim bscn { scenarioSpecs =
+                 scenarioSpecs bscn ++ [bystander] })
+      map styleColour (Map.elems (simStyles s'))
+        `shouldBe` [Colour 0.75 0 0.25, Colour 0 1 0]
+
   describe "Style.colourByName" $ do
     it "resolves a stellar (MK class) colour name" $
       colourByName "star-g" `shouldSatisfy` (/= Nothing)
@@ -342,6 +399,22 @@ main = hspec $ do
       defaultColour `shouldBe` Colour 1 1 1
     it "has a default radius of 4" $
       defaultRadius `shouldBe` 4
+
+  describe "Style colour arithmetic" $ do
+    -- Every value here is dyadic, so Float arithmetic is exact and these can
+    -- use shouldBe rather than a tolerance.
+    it "adds channel-wise" $
+      addColour (Colour 0.25 0 0.5) (Colour 0.5 0.25 0)
+        `shouldBe` Colour 0.75 0.25 0.5
+    it "scales every channel" $
+      scaleColour (Colour 0.5 0.25 1) 0.5 `shouldBe` Colour 0.25 0.125 0.5
+    it "leaves a colour alone when scaled by 1" $
+      scaleColour (Colour 0.25 0.5 0.75) 1 `shouldBe` Colour 0.25 0.5 0.75
+    it "adding a scaled pair of colours splits them by weight" $
+      -- The shape blendStyles relies on: Σ wₖ·cₖ with Σ wₖ = 1.
+      addColour (scaleColour (Colour 1 0 0) 0.75)
+                (scaleColour (Colour 0 0 1) 0.25)
+        `shouldBe` Colour 0.75 0 0.25
 
   describe "Render.toScreen" $ do
     it "scales simulation metres down to screen pixels" $
@@ -445,7 +518,7 @@ prop_momentumConserved w =
 
 -- The ids of the bodies a cluster was formed from.
 memberIds :: Cluster -> [BodyId]
-memberIds = map bodyId . clusterMembers
+memberIds = NE.toList . NE.map bodyId . clusterMembers
 
 -- A perfectly inelastic merge conserves momentum, whatever collides.
 prop_mergeConservesMomentum :: World -> Property
@@ -458,6 +531,11 @@ prop_mergeConservesMomentum w@(World bs) =
 -- Approximate vector equality for floating-point comparisons.
 (~==) :: Vec2 -> Vec2 -> Bool
 a ~== b = magnitude (a .-. b) <= 1e-6 * (1 + magnitude a + magnitude b)
+
+-- The scalar counterpart of '~==', for the Double and Float quantities
+-- (radii, colour channels) that cube roots make inexact.
+(~=) :: (Ord a, Fractional a) => a -> a -> Bool
+a ~= b = abs (a - b) <= 1e-6 * (1 + abs a + abs b)
 
 instance Arbitrary Vec2 where
   arbitrary = Vec2 <$> coord <*> coord
