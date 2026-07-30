@@ -46,13 +46,15 @@ renderSim s = pictures $ [trailsPic | drawTrails s] ++ [bodiesPic, legendPic]
   where
     vscale = simViewScale s
     bs     = bodies (simWorld s)
-    -- simFollow is a stable bodyId (not a list index), so look the body up by
-    -- id; if it no longer exists, fall back to the manual view centre.
+    -- simFollow holds a BodyId, so look the body up by id; if it no longer
+    -- exists, fall back to the manual view centre.
     centre = case simFollow s of
       Nothing  -> simViewCentre s
       Just fid -> maybe (simViewCentre s) bodyPos
                         (find ((== fid) . bodyId) bs)
-    -- Each body with its style, matched up by id.
+    -- Each body with its style, matched up by id, in world order (the legend
+    -- lists bodies in this order). Sim keeps simStyles keyed to exactly the live
+    -- bodies, so the lookup always hits; a body without one would be invisible.
     styled = [ (b, st) | b <- bs, Just st <- [Map.lookup (bodyId b) (simStyles s)] ]
 
     -- Trails: a line through each body's past positions, in its colour. Ghost
@@ -62,8 +64,9 @@ renderSim s = pictures $ [trailsPic | drawTrails s] ++ [bodiesPic, legendPic]
             (line (map (toScreen vscale centre) (trailPoints tr)))
     trailsPic = pictures (map drawTrail (live ++ simGhostTrails s))
       where
-        live = Map.elems
-                 (Map.intersectionWith (,) (simStyles s) (simTrails s))
+        live = [ (st, tr)
+               | (b, st) <- styled
+               , Just tr <- [Map.lookup (bodyId b) (simTrails s)] ]
 
     -- Bodies: a filled disc of the body's radius and colour.
     bodiesPic = pictures

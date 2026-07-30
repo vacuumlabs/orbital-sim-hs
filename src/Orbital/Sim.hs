@@ -19,7 +19,7 @@ module Orbital.Sim
   , resetFollowedBody
   ) where
 
-import qualified Data.List.NonEmpty as NotEmptyList
+import qualified Data.List.NonEmpty as NE
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 
@@ -133,25 +133,32 @@ mergeColliding world' s =
                      (Map.restrictKeys (simStyles s) ids)
                      (simTrails s))
       | Fused _ ms <- resolved
-      , let ids = Set.fromList (map bodyId ms) ]
+      , let ids = Set.fromList (NE.toList (bodyId <$> ms)) ]
     ghosts' = newGhosts ++ mapMaybe age (simGhostTrails s)
     age (st, tr) = let tr' = fade tr
                    in if null (trailPoints tr') then Nothing else Just (st, tr')
 
     -- A merged body wears the blend of its members' styles; others keep theirs.
+    --
+    -- Every 'Fused' member was a live body last frame, and 'simStyles' is
+    -- rebuilt from exactly the live bodies each frame, so the intersection
+    -- always covers 'ms' and the blend always happens. If it somehow did not,
+    -- the survivor would fall back to the heaviest member's own style via the
+    -- 'Map.union' below rather than lose its style altogether.
     styles' = blends `Map.union` Map.restrictKeys (simStyles s) survivingIds
       where
         blends = Map.fromList
           [ (bodyId b, blendStyles weighted)
           | Fused b ms <- resolved
-          , let masses = Map.fromList [ (bodyId m, bodyMass m) | m <- ms ]
-          , Just weighted <- [ NotEmptyList.nonEmpty
+          , let masses = Map.fromList
+                  [ (bodyId m, bodyMass m) | m <- NE.toList ms ]
+          , Just weighted <- [ NE.nonEmpty
               (Map.elems (Map.intersectionWith (,) masses (simStyles s))) ] ]
 
     -- Map each original body's id to its survivor's id, so a followed body that
     -- was absorbed transfers to its survivor instead of dangling.
     remap   = [ (bodyId m, bodyId (clusterBody c))
-              | c <- resolved, m <- clusterMembers c ]
+              | c <- resolved, m <- NE.toList (clusterMembers c) ]
     follow' = simFollow s >>= (`lookup` remap)
 
 -- | Mass-weighted blend of a merged cluster's styles: colours averaged by mass,
@@ -213,8 +220,8 @@ toggleTrails :: SimState -> SimState
 toggleTrails s = s { drawTrails = not (drawTrails s) }
 
 -- | Advance the followed body to the next one, by id. Rendering centres the
---   viewport on the followed body. Cycling over the live id list (rather than a
---   modular index) keeps working after merges have removed ids from the middle.
+--   viewport on the followed body. 'simFollow' holds a 'BodyId', so cycling
+--   walks the live id list: ids survive merges, list positions do not.
 cycleFollowedBody :: SimState -> SimState
 cycleFollowedBody s = s { simFollow = next }
   where
@@ -226,6 +233,7 @@ cycleFollowedBody s = s { simFollow = next }
         Just fid -> case dropWhile (/= fid) ids of
           (_ : y : _) -> Just y     -- the id after the current one
           _           -> Just i0    -- current is last (or gone): wrap round
+
 -- | Clear the followed body.
 resetFollowedBody :: SimState -> SimState
 resetFollowedBody s = s { simFollow = Nothing }

@@ -51,8 +51,9 @@ instance FromJSON Vec2 where
 --   defaults to 'defaultRadius'. @bodyRadius@ (physical, metres — used for
 --   collision detection) is optional and defaults to a mass-derived estimate.
 --
---   The physics 'bodyId' is a placeholder here (0); 'Orbital.Sim.initSim'
---   assigns the real, stable ids once the whole body list is known.
+--   Decoding fills the physics 'bodyId' with a placeholder (0);
+--   'Orbital.Sim.initSim' mints the real, stable ids once the whole body list is
+--   known, and is the only place that does.
 instance FromJSON BodySpec where
   parseJSON = withObject "Body" $ \o -> do
     name     <- o .:  "name"
