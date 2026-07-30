@@ -4,6 +4,12 @@
 --   Merging works on whole connected clusters, not just pairs, so a pile-up of
 --   several bodies in one frame collapses to a single body at once.
 --
+--   This is a purposeful simplification. A real impact is not a merge: how it
+--   ends depends on the collision speed, the angle, and how rigid the bodies
+--   are. They can bounce apart, or shatter, or throw off debris that settles
+--   into new bodies of its own — so N bodies going in can leave any number
+--   coming out, not always one. Here N always becomes 1.
+--
 --   'resolveCollisions' reports each survivor with the bodies it was made from.
 module Orbital.Collision
   ( Cluster(..)

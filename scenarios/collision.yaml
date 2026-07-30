@@ -1,7 +1,8 @@
 # A head-on collision demo. Two bodies are aimed straight at each other with
 # large physical radii (bodyRadius, in metres) so their surfaces touch and they
-# merge into one body — mass and momentum conserved, colour blended by mass, the
-# heavier body's trail carried through. A third, distant body sails past
+# merge into one body — mass and momentum conserved, colour blended by mass. The
+# merged body starts a fresh trail while both parents' trails retire behind it,
+# fading out as ghosts in their own colours. A third, distant body sails past
 # untouched, showing that only the colliding pair merges.
 #
 # bodyRadius is the PHYSICAL radius (metres) used for collision detection; it is

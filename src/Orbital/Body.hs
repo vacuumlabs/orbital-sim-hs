@@ -18,16 +18,17 @@ newtype BodyId = BodyId Int
 -- | A single celestial body. Position and velocity are in SI units
 --   (metres, metres/second); mass in kilograms.
 --
---   'bodyId' is a stable identity that survives collisions: unlike a body's
---   position in the list, it is not reused or reordered when bodies merge, so
---   trails, styles, and the followed body are all keyed by it.
---   It is only authoritative once 'Orbital.Sim.initSim' has assigned it;
---   bodies parsed from a scenario carry a placeholder until then.
+--   'bodyId' is a stable identity, assigned once by 'Orbital.Sim.initSim' and
+--   never reused or reordered afterwards, so trails, styles, and the followed
+--   body are all keyed by it. Scenario decoding leaves it at a placeholder;
+--   'Orbital.Sim.initSim' is the only place ids are minted.
 --
 --   'bodyRadius' is the *physical* radius in metres, used solely for collision
 --   detection (two bodies merge when their centres are within the sum of their
---   radii). It is quite distinct from 'Orbital.Style.styleRadius', which is a
---   display size in screen pixels that varies with zoom.
+--   radii). 'Orbital.Style.styleRadius' is a different quantity altogether: a
+--   fixed size in screen pixels. bodyRadius is a world measurement, styleRadius
+--   a screen one, and zoom is what decouples them — zooming changes how many
+--   metres a pixel covers, never the drawn size of a disc.
 data Body = Body
   { bodyId     :: !BodyId
   , bodyName   :: String
