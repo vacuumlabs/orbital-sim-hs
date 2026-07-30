@@ -8,7 +8,7 @@ module Orbital.Render
   , windowSize
   ) where
 
-import qualified Data.IntMap.Strict as IntMap
+import qualified Data.Map.Strict as Map
 
 import Data.List (find)
 import Graphics.Gloss
@@ -53,7 +53,7 @@ renderSim s = pictures $ [trailsPic | drawTrails s] ++ [bodiesPic, legendPic]
       Just fid -> maybe (simViewCentre s) bodyPos
                         (find ((== fid) . bodyId) bs)
     -- Each body with its style, matched up by id.
-    styled = [ (b, st) | b <- bs, Just st <- [IntMap.lookup (bodyId b) (simStyles s)] ]
+    styled = [ (b, st) | b <- bs, Just st <- [Map.lookup (bodyId b) (simStyles s)] ]
 
     -- Trails: a line through each body's past positions, in its colour. Ghost
     -- trails (merged-away bodies, fading out) are drawn the same way.
@@ -62,8 +62,8 @@ renderSim s = pictures $ [trailsPic | drawTrails s] ++ [bodiesPic, legendPic]
             (line (map (toScreen vscale centre) (trailPoints tr)))
     trailsPic = pictures (map drawTrail (live ++ simGhostTrails s))
       where
-        live = IntMap.elems
-                 (IntMap.intersectionWith (,) (simStyles s) (simTrails s))
+        live = Map.elems
+                 (Map.intersectionWith (,) (simStyles s) (simTrails s))
 
     -- Bodies: a filled disc of the body's radius and colour.
     bodiesPic = pictures

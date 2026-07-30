@@ -7,6 +7,8 @@
 module Orbital.Style
   ( Colour(..)
   , Style(..)
+  , addColour
+  , scaleColour
   , defaultColour
   , defaultRadius
   , colourByName
@@ -21,6 +23,16 @@ data Style = Style
   { styleColour :: !Colour
   , styleRadius :: !Float
   } deriving (Eq, Show)
+
+-- | Channel-wise addition. Unclamped: it is the caller's job to keep the sum
+--   within 0..1, e.g. by scaling each term by a weight first.
+addColour :: Colour -> Colour -> Colour
+addColour (Colour r1 g1 b1) (Colour r2 g2 b2) =
+  Colour (r1 + r2) (g1 + g2) (b1 + b2)
+
+-- | Scale every channel by a factor.
+scaleColour :: Colour -> Float -> Colour
+scaleColour (Colour r g b) k = Colour (r * k) (g * k) (b * k)
 
 -- | Default colour when a body omits @colour@: white.
 defaultColour :: Colour

@@ -60,7 +60,7 @@ instance FromJSON BodySpec where
     position <- o .:  "position"
     velocity <- o .:  "velocity"
     physRad  <- o .:? "bodyRadius" .!= radiusFromMass mass
-    let body = Body 0 name mass physRad position velocity
+    let body = Body (BodyId 0) name mass physRad position velocity
     cName  <- o .:? "colour"
     colour <- case cName of
                 Nothing -> pure defaultColour

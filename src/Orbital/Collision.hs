@@ -14,12 +14,14 @@ module Orbital.Collision
   ) where
 
 import qualified Data.IntMap.Strict as IntMap
-import qualified Data.IntSet as IntSet
+import qualified Data.List.NonEmpty as NotEmptyList
 
+import Data.Foldable (maximumBy)
 import Data.Graph (Edge, buildG, components)
-import Data.List (maximumBy, sort)
+import Data.List (sort)
+import Data.List.NonEmpty (NonEmpty(..))
 import Data.Ord (comparing)
-import Data.Tree (flatten)
+import Data.Tree (Tree(..), flatten)
 
 import Orbital.Vec2
 import Orbital.Body
@@ -51,12 +53,17 @@ resolveCollisions bs = map cluster clusters
     -- ordered by their smallest member.
     byIndex  = IntMap.fromList (zip [0 ..] bs)
     graph    = buildG (0, length bs - 1) (collidingPairs bs)
-    clusters = sort (map (sort . flatten) (components graph))
+    clusters = sort (map (NotEmptyList.sort . flattenTree) (components graph))
 
-    cluster members =
-      case IntMap.elems (byIndex `IntMap.restrictKeys` IntSet.fromList members) of
-        [b] -> Untouched b       -- nothing merged
-        ms  -> Fused (mergeCluster ms) ms
+    -- every vertex came from 'buildG' over this very list, so the lookup hits
+    cluster members = case NotEmptyList.map (byIndex IntMap.!) members of
+      b :| [] -> Untouched b       -- nothing merged
+      ms      -> Fused (mergeCluster ms) (NotEmptyList.toList ms)
+
+-- | 'flatten' in preorder, but keeping the guarantee that a tree — and hence a
+--   graph component — always holds at least its root.
+flattenTree :: Tree a -> NonEmpty a
+flattenTree (Node r ts) = r :| concatMap flatten ts
 
 -- | All unordered index pairs @(i, j)@ whose bodies overlap: the distance
 --   between their centres is below the sum of their physical radii.
@@ -78,17 +85,17 @@ collidingPairs bs =
 -- | Fuse a cluster into one body, conserving mass and momentum. The survivor
 --   takes the heaviest member's id and name, and a volume-preserving radius
 --   @r = (Σ rₖ³)^(1/3)@.
-mergeCluster :: [Body] -> Body
+mergeCluster :: NonEmpty Body -> Body
 mergeCluster cluster = Body
   { bodyId     = bodyId heaviest
   , bodyName   = bodyName heaviest
   , bodyMass   = totalMass
-  , bodyRadius = (sum [ bodyRadius b ** 3 | b <- cluster ]) ** (1 / 3)
+  , bodyRadius = sum ((** 3) . bodyRadius <$> cluster) ** (1 / 3)
   , bodyPos    = weightedSum bodyPos
   , bodyVel    = weightedSum bodyVel
   }
   where
-    totalMass   = sum (map bodyMass cluster)
+    totalMass   = sum (bodyMass <$> cluster)
     heaviest    = maximumBy (comparing bodyMass) cluster
     -- mass-weighted average of a vector field: Σ mₖ·(field bₖ) / Σ mₖ
     weightedSum field =

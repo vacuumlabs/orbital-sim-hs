@@ -1,7 +1,8 @@
 -- | The domain model: a celestial 'Body' and the 'World' of all bodies.
 --   Both are immutable; a simulation step produces a brand-new 'World'.
 module Orbital.Body
-  ( Body(..)
+  ( BodyId(..)
+  , Body(..)
   , World(..)
   , totalMomentum
   , defaultDensity
@@ -9,6 +10,10 @@ module Orbital.Body
   ) where
 
 import Orbital.Vec2
+
+-- | A body's stable identity.
+newtype BodyId = BodyId Int
+  deriving (Eq, Ord, Show)
 
 -- | A single celestial body. Position and velocity are in SI units
 --   (metres, metres/second); mass in kilograms.
@@ -24,7 +29,7 @@ import Orbital.Vec2
 --   radii). It is quite distinct from 'Orbital.Style.styleRadius', which is a
 --   display size in screen pixels that varies with zoom.
 data Body = Body
-  { bodyId     :: !Int
+  { bodyId     :: !BodyId
   , bodyName   :: String
   , bodyMass   :: !Double
   , bodyRadius :: !Double

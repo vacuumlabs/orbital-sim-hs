@@ -30,6 +30,5 @@ push p (Trail n ps) = Trail n (take n (p : ps))
 fade :: Trail -> Trail
 fade (Trail n ps) = Trail n (dropLast ps)
   where
-    dropLast []       = []
-    dropLast [_]      = []
-    dropLast (x : xs) = x : dropLast xs
+    dropLast [] = []
+    dropLast xs = init xs

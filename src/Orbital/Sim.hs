@@ -19,17 +19,19 @@ module Orbital.Sim
   , resetFollowedBody
   ) where
 
-import qualified Data.IntMap.Strict as IntMap
-import qualified Data.IntSet as IntSet
+import qualified Data.List.NonEmpty as NotEmptyList
+import qualified Data.Map.Strict as Map
+import qualified Data.Set as Set
 
-import Data.IntMap.Strict (IntMap)
+import Data.List.NonEmpty (NonEmpty)
+import Data.Map.Strict (Map)
 import Data.Maybe (mapMaybe)
 
 import Orbital.Vec2
 import Orbital.Body
 import Orbital.Physics (step)
 import Orbital.Collision (Cluster(..), clusterBody, clusterMembers, resolveCollisions)
-import Orbital.Style (Style(..), Colour(..))
+import Orbital.Style (Style(..), Colour(..), addColour, scaleColour)
 import Orbital.Trail
 import Orbital.Scenario
 
@@ -46,9 +48,9 @@ defaultStepsPerFrame = 24
 --   bodies; a body's position in @bodies simWorld@ does not.
 data SimState = SimState
   { simWorld       :: !World
-  , simTrails      :: !(IntMap Trail)     -- keyed by bodyId
+  , simTrails      :: !(Map BodyId Trail)
   , simGhostTrails :: ![(Style, Trail)]   -- trails of merged-away bodies, fading
-  , simStyles      :: !(IntMap Style)     -- keyed by bodyId
+  , simStyles      :: !(Map BodyId Style)
   , simG           :: !Double
   , simDt          :: !Double
   , simViewScale   :: !Double     -- metres per pixel (live; changed by zoom)
@@ -58,7 +60,7 @@ data SimState = SimState
   , simViewCentre  :: !Vec2       -- centre of the viewport
   , stepsPerFrame  :: !Int        -- physics stepsPerFrame
   , drawTrails     :: !Bool
-  , simFollow      :: Maybe Int   -- bodyId of the followed body (survives merges)
+  , simFollow      :: Maybe BodyId  -- the followed body (survives merges)
   } deriving (Eq, Show)
 
 -- | Build the initial simulation state from a parsed scenario. Each body's
@@ -67,10 +69,10 @@ data SimState = SimState
 initSim :: Scenario -> SimState
 initSim sc = SimState
   { simWorld       = World bs
-  , simTrails      = IntMap.fromList
+  , simTrails      = Map.fromList
       [ (bodyId b, push (bodyPos b) (emptyTrail trailLength)) | b <- bs ]
   , simGhostTrails = []
-  , simStyles      = IntMap.fromList (zip (map bodyId bs) (map specStyle specs))
+  , simStyles      = Map.fromList (zip (map bodyId bs) (map specStyle specs))
   , simG           = scenarioG sc
   , simDt          = scenarioDt sc
   , simViewScale   = scenarioViewScale sc
@@ -86,7 +88,7 @@ initSim sc = SimState
     specs = scenarioSpecs sc
     -- Give each body a stable id; from here on the id, not the list index,
     -- identifies a body across merges.
-    bs    = zipWith (\i b -> b { bodyId = i }) [0 ..] (map specBody specs)
+    bs    = zipWith (\i b -> b { bodyId = BodyId i }) [0 ..] (map specBody specs)
 
 -- | Advance the physics by 'stepsPerFrame' steps, then resolve collisions and
 --   record a trail point per surviving body. A no-op while paused.
@@ -114,37 +116,37 @@ mergeColliding world' s =
   where
     resolved     = resolveCollisions (bodies world')
     survivors    = map clusterBody resolved
-    survivingIds = IntSet.fromList (map bodyId survivors)
+    survivingIds = Set.fromList (map bodyId survivors)
 
     -- A merged body starts a fresh trail; every other body keeps growing its own.
-    trails' = IntMap.intersectionWith push newPos base
+    trails' = Map.intersectionWith push newPos base
       where
-        newPos = IntMap.fromList [ (bodyId b, bodyPos b) | b <- survivors ]
-        base   = IntMap.fromList [ (bodyId b, emptyTrail trailLength)
-                                 | Fused b _ <- resolved ]
-                   `IntMap.union` IntMap.restrictKeys (simTrails s) survivingIds
+        newPos = Map.fromList [ (bodyId b, bodyPos b) | b <- survivors ]
+        base   = Map.fromList [ (bodyId b, emptyTrail trailLength)
+                              | Fused b _ <- resolved ]
+                   `Map.union` Map.restrictKeys (simTrails s) survivingIds
 
     -- The trail of every merged-away body becomes a ghost, in its own colour.
     -- Ghosts no longer grow: they fade one point per frame and drop once empty.
     newGhosts = concat
-      [ IntMap.elems (IntMap.intersectionWith (,)
-                        (IntMap.restrictKeys (simStyles s) ids)
-                        (simTrails s))
+      [ Map.elems (Map.intersectionWith (,)
+                     (Map.restrictKeys (simStyles s) ids)
+                     (simTrails s))
       | Fused _ ms <- resolved
-      , let ids = IntSet.fromList (map bodyId ms) ]
+      , let ids = Set.fromList (map bodyId ms) ]
     ghosts' = newGhosts ++ mapMaybe age (simGhostTrails s)
     age (st, tr) = let tr' = fade tr
                    in if null (trailPoints tr') then Nothing else Just (st, tr')
 
     -- A merged body wears the blend of its members' styles; others keep theirs.
-    styles' = blends `IntMap.union` IntMap.restrictKeys (simStyles s) survivingIds
+    styles' = blends `Map.union` Map.restrictKeys (simStyles s) survivingIds
       where
-        blends = IntMap.fromList
+        blends = Map.fromList
           [ (bodyId b, blendStyles weighted)
           | Fused b ms <- resolved
-          , let masses   = IntMap.fromList [ (bodyId m, bodyMass m) | m <- ms ]
-                weighted = IntMap.elems (IntMap.intersectionWith (,) masses (simStyles s))
-          , not (null weighted) ]   -- blendStyles needs a non-empty list
+          , let masses = Map.fromList [ (bodyId m, bodyMass m) | m <- ms ]
+          , Just weighted <- [ NotEmptyList.nonEmpty
+              (Map.elems (Map.intersectionWith (,) masses (simStyles s))) ] ]
 
     -- Map each original body's id to its survivor's id, so a followed body that
     -- was absorbed transfers to its survivor instead of dangling.
@@ -154,17 +156,13 @@ mergeColliding world' s =
 
 -- | Mass-weighted blend of a merged cluster's styles: colours averaged by mass,
 --   display radius combined volume-additively, mirroring the physical radius.
-blendStyles :: [(Double, Style)] -> Style
+blendStyles :: NonEmpty (Double, Style) -> Style
 blendStyles weighted = Style blended radius
   where
-    total = sum (map fst weighted)
-    channel sel = realToFrac
-      (sum [ w * realToFrac (sel c) | (w, Style c _) <- weighted ] / total)
-    redOf   (Colour r _ _) = r
-    greenOf (Colour _ g _) = g
-    blueOf  (Colour _ _ b) = b
-    blended = Colour (channel redOf) (channel greenOf) (channel blueOf)
-    radius  = (sum [ styleRadius st ** 3 | (_, st) <- weighted ]) ** (1 / 3)
+    total   = sum (fst <$> weighted)
+    blended = foldr (addColour . weigh) (Colour 0 0 0) weighted
+    weigh (mass, Style c _) = c `scaleColour` realToFrac (mass / total)
+    radius  = sum ((** 3) . styleRadius . snd <$> weighted) ** (1 / 3)
 
 -- | Flip the paused flag.
 togglePause :: SimState -> SimState
@@ -186,8 +184,8 @@ resetZoom :: SimState -> SimState
 resetZoom s = s { simViewScale = simBaseScale s }
 
 panBy :: Vec2 -> SimState -> SimState
-panBy by s = 
-  let 
+panBy by s =
+  let
     newPos = simViewCentre s .-. byScaled
     byScaled = by .* simViewScale s
   in s { simViewCentre = newPos }
