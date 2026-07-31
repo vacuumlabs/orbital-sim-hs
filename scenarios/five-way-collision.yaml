@@ -1,0 +1,52 @@
+# A five-way pile-up. Five bodies sit at the points of a regular pentagon and
+# are all fired straight at the centre. Because collisions are resolved over
+# connected components (not just pairs), the whole cluster fuses into ONE body
+# in a single step — mass and momentum conserved, colour blended by mass.
+#
+# The masses are EQUAL on purpose: that keeps the arrangement perfectly
+# symmetric, so all five reach the centre on the same frame and merge together
+# in one step (rather than staggering into 5 -> 3 -> 1 as unequal pulls would).
+#
+# The drawn disc is kept honest: radius (pixels) = bodyRadius (metres) /
+# metresPerPixel = 1.5e10 / 1.0e9 = 15 px. So the bodies merge exactly when
+# their drawn discs touch (centres within 30 px), not across a visible gap.
+# They start ~350 px apart, so nothing merges until they converge.
+gravity: 6.674e-11
+timestep: 3600
+metresPerPixel: 1.0e9
+bodies:
+  - name: Alpha
+    mass: 2.0e29
+    position: [0.0, 3.0e11]
+    velocity: [0.0, -26000.0]
+    bodyRadius: 1.5e10
+    colour: star-g
+    radius: 15
+  - name: Bravo
+    mass: 2.0e29
+    position: [-2.8532e11, 9.2705e10]
+    velocity: [24727.0, -8034.0]
+    bodyRadius: 1.5e10
+    colour: blue
+    radius: 15
+  - name: Charlie
+    mass: 2.0e29
+    position: [-1.7634e11, -2.4271e11]
+    velocity: [15282.0, 21034.0]
+    bodyRadius: 1.5e10
+    colour: red
+    radius: 15
+  - name: Delta
+    mass: 2.0e29
+    position: [1.7634e11, -2.4271e11]
+    velocity: [-15282.0, 21034.0]
+    bodyRadius: 1.5e10
+    colour: cyan
+    radius: 15
+  - name: Echo
+    mass: 2.0e29
+    position: [2.8532e11, 9.2705e10]
+    velocity: [-24727.0, -8034.0]
+    bodyRadius: 1.5e10
+    colour: violet
+    radius: 15

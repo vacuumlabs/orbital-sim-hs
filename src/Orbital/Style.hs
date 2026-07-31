@@ -7,6 +7,8 @@
 module Orbital.Style
   ( Colour(..)
   , Style(..)
+  , addColours
+  , scaleColour
   , defaultColour
   , defaultRadius
   , colourByName
@@ -21,6 +23,21 @@ data Style = Style
   { styleColour :: !Colour
   , styleRadius :: !Float
   } deriving (Eq, Show)
+
+-- | Channel-wise addition, clamped to 0..1 so the result is always a
+--   representable colour: channels saturate instead of overflowing.
+addColours :: Colour -> Colour -> Colour
+addColours (Colour r1 g1 b1) (Colour r2 g2 b2) =
+  Colour (clamp01 (r1 + r2)) (clamp01 (g1 + g2)) (clamp01 (b1 + b2))
+
+-- | Scale every channel by a factor, clamped to 0..1.
+scaleColour :: Colour -> Float -> Colour
+scaleColour (Colour r g b) k =
+  Colour (clamp01 (r * k)) (clamp01 (g * k)) (clamp01 (b * k))
+
+-- | Hold a channel inside the representable 0..1 range.
+clamp01 :: Float -> Float
+clamp01 = max 0 . min 1
 
 -- | Default colour when a body omits @colour@: white.
 defaultColour :: Colour

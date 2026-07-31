@@ -3,6 +3,7 @@ module Orbital.Trail
   ( Trail(..)
   , emptyTrail
   , push
+  , fade
   ) where
 
 import Orbital.Vec2 (Vec2)
@@ -22,3 +23,12 @@ emptyTrail n = Trail n []
 --   runs.
 push :: Vec2 -> Trail -> Trail
 push p (Trail n ps) = Trail n (take n (p : ps))
+
+-- | Drop the oldest point. A trail no longer being pushed to shrinks from its
+--   tail and eventually empties — used to fade out the trail of a body that has
+--   been merged away.
+fade :: Trail -> Trail
+fade (Trail n ps) = Trail n (dropLast ps)
+  where
+    dropLast [] = []
+    dropLast xs = init xs

@@ -8,6 +8,9 @@ module Orbital.Render
   , windowSize
   ) where
 
+import qualified Data.Map.Strict as Map
+
+import Data.List (find)
 import Graphics.Gloss
 import Text.Printf (printf)
 
@@ -43,24 +46,36 @@ renderSim s = pictures $ [trailsPic | drawTrails s] ++ [bodiesPic, legendPic]
   where
     vscale = simViewScale s
     bs     = bodies (simWorld s)
+    -- simFollow holds a BodyId, and Sim remaps it onto the survivor when the
+    -- followed body merges, so following carries through a collision. The
+    -- fallback to the manual centre is defensive: only for an id that is not
+    -- among the live bodies at all.
     centre = case simFollow s of
-      Nothing -> simViewCentre s
-      Just b -> bodyPos (bs !! b)
-    styles = simStyles s
-    trails = simTrails s
+      Nothing  -> simViewCentre s
+      Just fid -> maybe (simViewCentre s) bodyPos
+                        (find ((== fid) . bodyId) bs)
+    -- Each body with its style, matched up by id, in world order (the legend
+    -- lists bodies in this order). Sim keeps simStyles keyed to exactly the live
+    -- bodies, so the lookup always hits; a body without one would be invisible.
+    styled = [ (b, st) | b <- bs, Just st <- [Map.lookup (bodyId b) (simStyles s)] ]
 
-    -- Trails: a line through each body's past positions, in its colour.
-    trailsPic = pictures
-      [ color (toGloss (styleColour st))
-              (line (map (toScreen vscale centre) (trailPoints tr)))
-      | (st, tr) <- zip styles trails ]
+    -- Trails: a line through each body's past positions, in its colour. Ghost
+    -- trails (merged-away bodies, fading out) are drawn the same way.
+    drawTrail (st, tr) =
+      color (toGloss (styleColour st))
+            (line (map (toScreen vscale centre) (trailPoints tr)))
+    trailsPic = pictures (map drawTrail (live ++ simGhostTrails s))
+      where
+        live = [ (st, tr)
+               | (b, st) <- styled
+               , Just tr <- [Map.lookup (bodyId b) (simTrails s)] ]
 
     -- Bodies: a filled disc of the body's radius and colour.
     bodiesPic = pictures
       [ let (px, py) = toScreen vscale centre (bodyPos b)
         in translate px py
                      (color (toGloss (styleColour st)) (circleSolid (styleRadius st)))
-      | (b, st) <- zip bs styles ]
+      | (b, st) <- styled ]
 
     -- Legend: fixed in the top-right corner (screen space). One row per
     -- body (swatch + name + speed), then a hint and a PAUSED marker.
@@ -76,7 +91,7 @@ renderSim s = pictures $ [trailsPic | drawTrails s] ++ [bodiesPic, legendPic]
 
     bodyRows =
       [ translate 0 (negate (rowGap * fromIntegral i)) (legendRow b st)
-      | (i, (b, st)) <- zip [0 :: Int ..] (zip bs styles) ]
+      | (i, (b, st)) <- zip [0 :: Int ..] styled ]
 
     legendRow b st = pictures
       [ color (toGloss (styleColour st)) (translate 0 4 (circleSolid 5))   -- swatch
