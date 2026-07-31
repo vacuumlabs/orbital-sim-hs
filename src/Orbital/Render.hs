@@ -46,8 +46,10 @@ renderSim s = pictures $ [trailsPic | drawTrails s] ++ [bodiesPic, legendPic]
   where
     vscale = simViewScale s
     bs     = bodies (simWorld s)
-    -- simFollow holds a BodyId, so look the body up by id; if it no longer
-    -- exists, fall back to the manual view centre.
+    -- simFollow holds a BodyId, and Sim remaps it onto the survivor when the
+    -- followed body merges, so following carries through a collision. The
+    -- fallback to the manual centre is defensive: only for an id that is not
+    -- among the live bodies at all.
     centre = case simFollow s of
       Nothing  -> simViewCentre s
       Just fid -> maybe (simViewCentre s) bodyPos

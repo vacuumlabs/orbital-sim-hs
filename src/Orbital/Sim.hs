@@ -31,7 +31,7 @@ import Orbital.Vec2
 import Orbital.Body
 import Orbital.Physics (step)
 import Orbital.Collision (Cluster(..), clusterBody, clusterMembers, resolveCollisions)
-import Orbital.Style (Style(..), Colour(..), addColour, scaleColour)
+import Orbital.Style (Style(..), Colour(..), addColours, scaleColour)
 import Orbital.Trail
 import Orbital.Scenario
 
@@ -167,7 +167,7 @@ blendStyles :: NonEmpty (Double, Style) -> Style
 blendStyles weighted = Style blended radius
   where
     total   = sum (fst <$> weighted)
-    blended = foldr (addColour . weigh) (Colour 0 0 0) weighted
+    blended = foldr (addColours . weigh) (Colour 0 0 0) weighted
     weigh (mass, Style c _) = c `scaleColour` realToFrac (mass / total)
     radius  = sum ((** 3) . styleRadius . snd <$> weighted) ** (1 / 3)
 

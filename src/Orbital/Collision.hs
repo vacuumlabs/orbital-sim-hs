@@ -54,7 +54,7 @@ clusterMembers (Fused _ ms)  = ms
 -- | Merge every colliding cluster into one body. Clusters are ordered by their
 --   earliest member, members by their original position.
 resolveCollisions :: [Body] -> [Cluster]
-resolveCollisions bs = map cluster clusters
+resolveCollisions bs = map toCluster clusteredIxs
   where
     -- 'components' treats edges as undirected, so one direction per touching
     -- pair is enough. It hands the components back in whatever order its DFS
@@ -62,10 +62,10 @@ resolveCollisions bs = map cluster clusters
     -- ascending, clusters ordered by their smallest member.
     byIndex  = IntMap.fromList (zip [0 ..] bs)
     graph    = buildG (0, length bs - 1) (collidingPairs bs)
-    clusters = sort (map (NE.sort . flattenTree) (components graph))
+    clusteredIxs = sort (map (NE.sort . flattenTree) (components graph))
 
     -- every vertex came from 'buildG' over this very list, so the lookup hits
-    cluster members = case NE.map (byIndex IntMap.!) members of
+    toCluster members = case NE.map (byIndex IntMap.!) members of
       b :| [] -> Untouched b       -- nothing merged
       ms      -> Fused (mergeCluster ms) ms
 
@@ -84,7 +84,7 @@ collidingPairs bs =
   , i < j
   , touching a b ]
   where
-    indexed = zip [0 :: Int ..] bs
+    indexed = zip [0 ..] bs
 
     touching a b =
       let d    = bodyPos a .-. bodyPos b

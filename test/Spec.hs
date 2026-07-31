@@ -404,15 +404,22 @@ main = hspec $ do
     -- Every value here is dyadic, so Float arithmetic is exact and these can
     -- use shouldBe rather than a tolerance.
     it "adds channel-wise" $
-      addColour (Colour 0.25 0 0.5) (Colour 0.5 0.25 0)
+      addColours (Colour 0.25 0 0.5) (Colour 0.5 0.25 0)
         `shouldBe` Colour 0.75 0.25 0.5
+    it "saturates a sum that would leave the 0..1 range" $
+      addColours (Colour 0.75 0.5 1) (Colour 0.5 0.75 0.25)
+        `shouldBe` Colour 1 1 1
     it "scales every channel" $
       scaleColour (Colour 0.5 0.25 1) 0.5 `shouldBe` Colour 0.25 0.125 0.5
     it "leaves a colour alone when scaled by 1" $
       scaleColour (Colour 0.25 0.5 0.75) 1 `shouldBe` Colour 0.25 0.5 0.75
+    it "saturates a scale that would overshoot 1" $
+      scaleColour (Colour 0.5 0.25 1) 4 `shouldBe` Colour 1 1 1
+    it "floors a negative scale at 0" $
+      scaleColour (Colour 0.5 0.25 1) (-1) `shouldBe` Colour 0 0 0
     it "adding a scaled pair of colours splits them by weight" $
       -- The shape blendStyles relies on: Σ wₖ·cₖ with Σ wₖ = 1.
-      addColour (scaleColour (Colour 1 0 0) 0.75)
+      addColours (scaleColour (Colour 1 0 0) 0.75)
                 (scaleColour (Colour 0 0 1) 0.25)
         `shouldBe` Colour 0.75 0 0.25
 
